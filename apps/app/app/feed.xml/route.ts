@@ -1,4 +1,5 @@
 import { idUrl } from "@/lib/content/authority";
+import { compareInstants } from "@/lib/content/filter";
 import { getAllProfiles } from "@/lib/content/profiles";
 import { siteUrl } from "@/lib/utils";
 
@@ -30,9 +31,7 @@ const escapeXml = (s: string) =>
 export const GET = () => {
   const profiles = getAllProfiles()
     // Dates carry different UTC offsets, so compare instants, not strings.
-    .toSorted(
-      (a, b) => Date.parse(b.addedAt) - Date.parse(a.addedAt) || a.name.localeCompare(b.name)
-    )
+    .toSorted((a, b) => compareInstants(b.addedAt, a.addedAt) || a.name.localeCompare(b.name))
     .slice(0, FEED_SIZE);
   const updated = profiles[0]?.addedAt ?? new Date(0).toISOString();
 
