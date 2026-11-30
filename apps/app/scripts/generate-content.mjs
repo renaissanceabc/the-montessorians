@@ -198,7 +198,13 @@ const syncPublicLogos = (names) => {
   }
 };
 
-/** Commit dates (ISO) of the commits that added a path, following renames. */
+/**
+ * A git date (`%cI` carries the committer's UTC offset) as a UTC ISO string, so
+ * comparing two dates as strings compares them in time.
+ */
+const toUtc = (gitDate) => new Date(gitDate).toISOString();
+
+/** Commit dates (UTC ISO) of the commits that added a path, following renames. */
 const gitAddedDates = (filePath) =>
   execFileSync("git", ["log", "--diff-filter=A", "--follow", "--format=%cI", "--", filePath], {
     cwd: REPO_ROOT,
@@ -206,7 +212,8 @@ const gitAddedDates = (filePath) =>
     stdio: ["ignore", "pipe", "ignore"],
   })
     .split("\n")
-    .filter(Boolean);
+    .filter(Boolean)
+    .map(toUtc);
 
 /** Whether git has the full history (Vercel and CI clones can be shallow). */
 const hasFullHistory = (() => {
@@ -240,7 +247,7 @@ const recordDatesFor = (relativePaths) => {
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
     // Uncommitted records (local edits) have no history yet.
-    return created && modified ? { created, modified } : null;
+    return created && modified ? { created, modified: toUtc(modified) } : null;
   } catch {
     return null;
   }
@@ -374,9 +381,13 @@ const authorityRedirects = (profiles, organizations, changes) => {
   const dataRedirects = changes
     .filter((c) => c.action === "merged" && liveId(c.id))
     .map((c) => ({ destination: `/data/${liveId(c.id)}`, source: `/data/${c.id}` }));
+  // An organization's old slug lived under /organizations, a person's at the root.
   const slugChanges = changes
     .filter((c) => c.action === "renamed" || c.action === "merged")
-    .map((c) => ({ destination: resolve(c.id), source: `/${c.slug}` }));
+    .map((c) => ({
+      destination: resolve(c.id),
+      source: c.id.startsWith("tmo") ? `/organizations/${c.slug}` : `/${c.slug}`,
+    }));
   return [...idRedirects, ...dataRedirects, ...slugChanges].filter(
     (r) => r.destination && r.destination !== r.source
   );
@@ -415,7 +426,8 @@ const loadProfiles = () => {
 
   const files = fs
     .readdirSync(DATA_DIR)
-    .filter((f) => f.endsWith(".yaml") || f.endsWith(".yml"))
+    // .yaml only, like scripts/validate.js: a record it never checked must not ship.
+    .filter((f) => f.endsWith(".yaml"))
     .toSorted();
 
   const previousSlugs = loadPreviousSlugs();
@@ -436,7 +448,7 @@ const loadProfiles = () => {
     }
 
     const { slug } = raw;
-    if (`${slug}.yaml` !== file && `${slug}.yml` !== file) {
+    if (`${slug}.yaml` !== file) {
       errors.push(`${file}: slug "${slug}" does not match filename`);
       continue;
     }

@@ -55,11 +55,13 @@
     },
     "website": {
       "type": "string",
-      "format": "uri"
+      "format": "uri",
+      "pattern": "^https?://"
     },
     "logo_source": {
       "type": "string",
       "format": "uri",
+      "pattern": "^https?://",
       "description": "Where the logo in images/organizations/<slug>.svg|png came from"
     },
     "parent": {

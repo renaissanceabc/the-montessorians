@@ -21,7 +21,9 @@ import { load } from "js-yaml";
 
 const IMAGE_EXTENSION_REGEX = /\.(?:svg|png)$/u;
 const COMBINING_MARKS_REGEX = /[̀-ͯ]/gu;
-const NON_ALPHANUMERIC_REGEX = /[^a-z0-9 ]/gu;
+// Letters and digits in any script, so "馬友友" doesn't normalize to "".
+const NON_ALPHANUMERIC_REGEX = /[^\p{L}\p{N} ]/gu;
+const ID_REGEX = /^(?:tm[0-9]{7}|tmo[0-9]{6})$/u;
 const WHITESPACE_REGEX = /\s+/gu;
 
 const __dirname = import.meta.dirname;
@@ -32,6 +34,7 @@ const imageDir = path.join(ROOT, "images");
 const changesPath = path.join(ROOT, "data", "authority", "changes.yaml");
 const tagsPath = path.join(ROOT, "data", "authority", "tags.yaml");
 const checksumPath = path.join(ROOT, ".checksums.json");
+const appDir = path.join(ROOT, "apps", "app");
 
 const ajv = new Ajv({ allErrors: true, strict: false, validateFormats: "fast" });
 addFormats(ajv);
@@ -40,6 +43,10 @@ const profileSchemaText = fs.readFileSync(path.join(ROOT, "profile.schema.json")
 const orgSchemaText = fs.readFileSync(path.join(ROOT, "organization.schema.json"), "utf-8");
 const validateProfile = ajv.compile(JSON.parse(profileSchemaText));
 const validateOrg = ajv.compile(JSON.parse(orgSchemaText));
+
+// Only .yaml is read, here and by the site build: a .yml record would be skipped.
+const strayFiles = (dir) =>
+  fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith(".yml")) : [];
 
 const yamlFiles = (dir) =>
   fs.existsSync(dir)
@@ -50,6 +57,11 @@ const yamlFiles = (dir) =>
     : [];
 
 const sha = (content) => crypto.createHash("sha256").update(content).digest("hex");
+
+// The per-file cache key covers everything the per-file checks read: the rules
+// themselves (this file), the schema, the YAML, and the image files for the slug.
+const validatorText = fs.readFileSync(import.meta.filename, "utf-8");
+const imageNames = fs.existsSync(imageDir) ? fs.readdirSync(imageDir) : [];
 
 // Per-file checks are cached by content (+ schema), cross-record checks always run.
 const checksumCache = new Map();
@@ -137,7 +149,8 @@ for (const file of yamlFiles(dataDir)) {
   const slug = doc?.slug;
   const imagePath = path.join(imageDir, `${slug}.jpg`);
   const imageContent = fs.existsSync(imagePath) ? fs.readFileSync(imagePath) : "";
-  const checksum = sha(profileSchemaText + fileContent + imageContent);
+  const imageFiles = imageNames.filter((name) => name.split(".")[0] === slug).join(",");
+  const checksum = sha(validatorText + profileSchemaText + fileContent + imageFiles + imageContent);
   if (checksumCache.get(file) === checksum) {
     skipped += 1;
     continue;
@@ -187,6 +200,41 @@ for (const file of yamlFiles(dataDir)) {
 }
 
 // --- Cross-record rules ------------------------------------------------------
+
+for (const [dir, label] of [
+  [dataDir, "data/people"],
+  [orgDir, "data/organizations"],
+]) {
+  for (const file of strayFiles(dir)) {
+    report(`${label}/${file}`, "records must use the .yaml extension");
+  }
+}
+
+// Profiles live at /<slug>, beside the site's own top-level routes. A static
+// route wins over [slug], so a profile with one of these slugs is unreachable.
+const routeSegments = (dir) =>
+  fs.existsSync(dir)
+    ? fs
+        .readdirSync(dir, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .flatMap((entry) => {
+          if (entry.name.startsWith("(")) {
+            return routeSegments(path.join(dir, entry.name));
+          }
+          return entry.name.startsWith("[") ? [] : [entry.name];
+        })
+    : [];
+const reservedSlugs = new Set([
+  ...routeSegments(path.join(appDir, "app")),
+  ...routeSegments(path.join(appDir, "public")),
+  // Rewritten to PostHog (packages/next-config).
+  "relay-r9etm",
+]);
+for (const { file, doc } of profiles) {
+  if (reservedSlugs.has(doc?.slug)) {
+    report(file, `slug "${doc.slug}" is a site route; pick another`);
+  }
+}
 
 // Tags come from a controlled vocabulary (data/authority/tags.yaml). Checked
 // here, not per file, so editing the vocabulary re-checks every profile.
@@ -268,19 +316,60 @@ for (const { file, doc } of profiles) {
     }
   }
 }
+// Only one side needs to record a relationship; when both do, they must agree.
+const INVERSE = {
+  advisee: "advisor",
+  advisor: "advisee",
+  child: "parent",
+  colleague: "colleague",
+  parent: "child",
+  sibling: "sibling",
+  spouse: "spouse",
+  trained: "trained_by",
+  trained_by: "trained",
+};
+const profilesBySlug = new Map(profiles.map((p) => [p.doc?.slug, p]));
+for (const { file, doc } of profiles) {
+  for (const rel of doc?.related ?? []) {
+    const other = profilesBySlug.get(rel.person)?.doc;
+    for (const back of other?.related ?? []) {
+      if (back.person === doc.slug && back.relation !== INVERSE[rel.relation]) {
+        report(
+          file,
+          `related "${rel.person}" as ${rel.relation}, but ${rel.person} records ${doc.slug} as ${back.relation}`
+        );
+      }
+    }
+  }
+}
+const orgsBySlug = new Map(orgs.map((o) => [o.doc?.slug, o.doc]));
 for (const { file, doc } of orgs) {
   if (doc?.parent && !orgSlugs.has(doc.parent)) {
     report(file, `unknown parent organization "${doc.parent}"`);
   }
+  // Walk up the parents; reaching this organization again is a cycle.
+  const seen = new Set([doc?.slug]);
+  for (let parent = doc?.parent; parent; parent = orgsBySlug.get(parent)?.parent) {
+    if (seen.has(parent)) {
+      report(file, `parent organizations form a cycle through "${parent}"`);
+      break;
+    }
+    seen.add(parent);
+  }
 }
 
+const isOrgId = (id) => id.startsWith("tmo");
+const liveOrgSlugs = new Set(orgs.map((o) => o.doc?.slug));
 const changedIds = new Set();
 for (const [i, change] of (Array.isArray(changes) ? changes : []).entries()) {
   const where = `data/authority/changes.yaml[${i}]`;
-  if (!/^tmo?[0-9]{6,7}$/u.test(change?.id ?? "")) {
+  if (!ID_REGEX.test(change?.id ?? "")) {
     report(where, "id is missing or malformed");
     continue;
   }
+  // An old slug still answers at its old path (/<slug> or /organizations/<slug>)
+  // and redirects, so a live record of the same kind must not use it.
+  const slugInUse = isOrgId(change.id) ? liveOrgSlugs.has(change.slug) : liveSlugs.has(change.slug);
   if (!["merged", "withdrawn", "renamed"].includes(change.action)) {
     report(where, "action must be merged, withdrawn, or renamed");
   }
@@ -296,17 +385,27 @@ for (const [i, change] of (Array.isArray(changes) ? changes : []).entries()) {
     if (!liveIds.has(change.id)) {
       report(where, `renamed record ${change.id} does not exist`);
     }
-    if (liveSlugs.has(change.slug)) {
+    if (slugInUse) {
       report(where, `old slug ${change.slug} is in use by a live record`);
     }
     continue;
+  }
+  if (changedIds.has(change.id)) {
+    report(where, `${change.id} is already merged or withdrawn earlier in the list`);
   }
   changedIds.add(change.id);
   if (liveIds.has(change.id)) {
     report(where, `${change.id} is ${change.action} but still exists in ${liveIds.get(change.id)}`);
   }
-  if (change.action === "merged" && !liveIds.has(change.replaced_by)) {
-    report(where, `replaced_by ${change.replaced_by} is not a live record`);
+  if (change.action === "merged") {
+    if (!liveIds.has(change.replaced_by)) {
+      report(where, `replaced_by ${change.replaced_by} is not a live record`);
+    } else if (isOrgId(change.replaced_by) !== isOrgId(change.id)) {
+      report(where, "a person can only merge into a person, an organization into an organization");
+    }
+    if (slugInUse) {
+      report(where, `old slug ${change.slug} is in use by a live record`);
+    }
   }
 }
 

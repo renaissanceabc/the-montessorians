@@ -12,7 +12,8 @@ import { getAllOrganizations } from "./organizations";
 import { getAllProfiles } from "./profiles";
 import type { Profile } from "./types";
 
-const CSV_SPECIAL_CHARS_REGEX = /[",\n]/u;
+// RFC 4180: a field with a quote, comma, CR, or LF must be quoted.
+const CSV_SPECIAL_CHARS_REGEX = /[",\r\n]/u;
 
 // Bulk exports of the dataset, served from /data/*.
 
@@ -128,7 +129,7 @@ const CSV_COLUMNS = [
 /** A CSV cell before quoting: missing values become empty cells. */
 type CsvValue = string | number | boolean | null | undefined;
 
-const csvCell = (value: CsvValue) => {
+export const csvCell = (value: CsvValue) => {
   const text = value === null || value === undefined ? "" : String(value);
   return CSV_SPECIAL_CHARS_REGEX.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
