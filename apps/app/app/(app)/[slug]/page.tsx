@@ -18,6 +18,7 @@ import {
   toProfileDetails,
 } from "@/lib/content/profiles";
 import { dublinCoreMeta } from "@/lib/dublin-core";
+import { jsonLdHtml } from "@/lib/json-ld";
 import { createMetadata } from "@/lib/metadata";
 import { correctionUrl } from "@/lib/url";
 import { siteUrl } from "@/lib/utils";
@@ -132,7 +133,7 @@ const ProfilePage = async (props: { params: Promise<{ slug: string }> }) => {
 
       <script
         // oxlint-disable-next-line react/no-danger -- JSON-LD payload, with `<` escaped to prevent breaking out of the script tag
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replaceAll("<", "\\u003c") }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }}
         type="application/ld+json"
       />
     </>

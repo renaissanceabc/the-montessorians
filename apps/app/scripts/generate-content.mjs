@@ -269,7 +269,8 @@ const addedAtFor = (file, previousSlugs = []) => {
         ...gitAddedDates(`data/people/${slug}.yaml`),
         ...gitAddedDates(`data/${slug}.yaml`),
       ]),
-    ].toSorted();
+      // Committer dates carry their own UTC offsets, so sort by instant, not as strings.
+    ].toSorted((a, b) => Date.parse(a) - Date.parse(b));
     if (dates.length > 0) {
       return dates[0];
     }
