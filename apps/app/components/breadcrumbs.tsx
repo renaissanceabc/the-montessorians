@@ -2,6 +2,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import Link from "next/link";
 import { Fragment } from "react";
 
+import { jsonLdHtml } from "@/lib/json-ld";
 import { cn, siteUrl } from "@/lib/utils";
 
 export interface Crumb {
@@ -93,7 +94,7 @@ export const Breadcrumbs = ({
       </nav>
       <script
         // oxlint-disable-next-line react/no-danger -- JSON-LD payload, with `<` escaped to prevent breaking out of the script tag
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replaceAll("<", "\\u003c") }}
+        dangerouslySetInnerHTML={{ __html: jsonLdHtml(jsonLd) }}
         type="application/ld+json"
       />
     </>
