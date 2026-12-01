@@ -1,5 +1,13 @@
 # app
 
+## [0.5.1](https://github.com/renaissanceabc/the-montessorians/compare/v0.5.0...v0.5.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* enforce the dataset's implicit invariants and fix their counterexamples ([#88](https://github.com/renaissanceabc/the-montessorians/issues/88)) ([c42299b](https://github.com/renaissanceabc/the-montessorians/commit/c42299b4e1795cf2da5abe979ea01b9f1beb563a))
+* sort recently added by instant, and guard past fixes with property tests ([#87](https://github.com/renaissanceabc/the-montessorians/issues/87)) ([1292057](https://github.com/renaissanceabc/the-montessorians/commit/12920570b66286e3298576c95af606f9557d214b))
+
 ## [0.5.0](https://github.com/renaissanceabc/the-montessorians/compare/v0.4.1...v0.5.0) (2026-11-15)
 
 
