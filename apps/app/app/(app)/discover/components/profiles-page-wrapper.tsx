@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useDebounce } from "use-debounce";
 
 import { DirectoryShell, FilterChip } from "@/components/directory-shell";
@@ -64,22 +64,33 @@ const NO_AFFILIATIONS: AffiliationOption[] = [];
 
 const splitList = (value: string | null) => (value ?? "").split(",").filter(Boolean);
 
-export const ProfilesPageWrapper = ({
-  profiles,
-  tags: availableTags,
-  kind,
-  counts,
-  affiliationOptions = NO_AFFILIATIONS,
-}: {
+interface ProfilesPageWrapperProps {
   profiles: ProfileSummary[];
   tags: Tag[];
   /** Omit for the "All" view */
   kind?: ProfileKind;
   counts: DirectoryCounts;
   affiliationOptions?: AffiliationOption[];
-}) => {
+}
+
+/** The URL's filters, or none while the page is still static HTML. */
+interface InitialParams {
+  get: (key: string) => string | null;
+  /** False for the static fallback, which must not rewrite a URL it hasn't read. */
+  sync: boolean;
+}
+
+const NO_PARAMS: InitialParams = { get: () => null, sync: false };
+
+const ProfilesPageView = ({
+  profiles,
+  tags: availableTags,
+  kind,
+  counts,
+  affiliationOptions = NO_AFFILIATIONS,
+  searchParams,
+}: ProfilesPageWrapperProps & { searchParams: InitialParams }) => {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const isContributors = kind === "contributor";
   const basePath = PATHS[kind ?? "all"];
 
@@ -133,6 +144,9 @@ export const ProfilesPageWrapper = ({
 
   // Sync filter state to URL without triggering a server re-render
   useEffect(() => {
+    if (!searchParams.sync) {
+      return;
+    }
     const params = new URLSearchParams();
     if (debouncedSearch) {
       params.set("q", debouncedSearch);
@@ -160,6 +174,7 @@ export const ProfilesPageWrapper = ({
     const qs = params.toString();
     router.replace(`${basePath}${qs ? `?${qs}` : ""}`, { scroll: false });
   }, [
+    searchParams.sync,
     debouncedSearch,
     orderBy,
     sortBy,
@@ -277,3 +292,23 @@ export const ProfilesPageWrapper = ({
     </DirectoryShell>
   );
 };
+
+const ProfilesPageWithUrl = (props: ProfilesPageWrapperProps) => {
+  const searchParams = useSearchParams();
+  return (
+    <ProfilesPageView
+      {...props}
+      searchParams={{ get: (key) => searchParams.get(key), sync: true }}
+    />
+  );
+};
+
+/**
+ * Reading the URL makes Next render this part in the browser only. The fallback is the
+ * unfiltered directory, so the static HTML has content before JavaScript loads.
+ */
+export const ProfilesPageWrapper = (props: ProfilesPageWrapperProps) => (
+  <Suspense fallback={<ProfilesPageView {...props} searchParams={NO_PARAMS} />}>
+    <ProfilesPageWithUrl {...props} />
+  </Suspense>
+);

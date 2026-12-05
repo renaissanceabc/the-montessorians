@@ -21,8 +21,9 @@ import { load } from "js-yaml";
 
 const IMAGE_EXTENSION_REGEX = /\.(?:svg|png)$/u;
 const COMBINING_MARKS_REGEX = /[̀-ͯ]/gu;
-// Letters and digits in any script, so "馬友友" doesn't normalize to "".
-const NON_ALPHANUMERIC_REGEX = /[^\p{L}\p{N} ]/gu;
+// Letters, their combining marks, and digits in any script, so "馬友友" doesn't normalize to ""
+// and "देवी" stays distinct from "देव". Latin accents are already stripped above.
+const NON_ALPHANUMERIC_REGEX = /[^\p{L}\p{M}\p{N} ]/gu;
 const ID_REGEX = /^(?:tm[0-9]{7}|tmo[0-9]{6})$/u;
 const WHITESPACE_REGEX = /\s+/gu;
 

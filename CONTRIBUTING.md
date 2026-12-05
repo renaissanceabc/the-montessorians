@@ -1,6 +1,6 @@
 # 🙌 Contributing to The Montessorians
 
-This repository serves as the open source dataset for [The Montessorians](https://themontessorians.xyz), a community-driven directory of extraordinary Montessori alumni and an open name authority for the people who shaped the Montessori field.
+This repository is the open source dataset behind [The Montessorians](https://themontessorians.xyz): a directory of Montessori alumni, and an open name authority for the people who shaped the Montessori field.
 
 Thank you for contributing to The Montessorians! Before adding someone, read the [editorial policy](./docs/editorial-policy.md): it explains who we include and what counts as evidence.
 

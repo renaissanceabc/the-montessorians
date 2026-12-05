@@ -6,8 +6,9 @@ import { getAllProfiles } from "@/lib/content/profiles";
 import { siteUrl } from "@/lib/utils";
 
 const COMBINING_MARKS_REGEX = /[̀-ͯ]/gu;
-// Letters and digits in any script, so "馬友友" still matches itself.
-const NON_ALPHANUMERIC_REGEX = /[^\p{L}\p{N} ]/gu;
+// Letters, their combining marks, and digits in any script, so "馬友友" still matches itself
+// and "रीमा" doesn't match "राम". Latin accents are already stripped above.
+const NON_ALPHANUMERIC_REGEX = /[^\p{L}\p{M}\p{N} ]/gu;
 const WHITESPACE_REGEX = /\s+/gu;
 const FIRST_COMMA_REGEX = /,(?<rest>.+)/u;
 const FROM_COMMA_REGEX = /,.*$/u;

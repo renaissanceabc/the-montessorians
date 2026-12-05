@@ -15,7 +15,11 @@ const NON_ALPHANUMERIC_RUN_REGEX = /[^a-z0-9]+/gu;
 const EDGE_HYPHENS_REGEX = /^-|-$/gu;
 const EMPTY_STRING_KEY_REGEX = /^(?<key>\w+): ''$/gmu;
 const BACKTICK_RUN_REGEX = /`+/gu;
+// A letter from a script other than Latin, which slugify drops.
+const NON_LATIN_LETTER_REGEX = /(?!\p{Script=Latin})\p{L}/u;
 const HTTP_URL_REGEX = /^https?:\/\//iu;
+// Line breaks in every form CommonMark and YAML recognize.
+const LINE_BREAKS_REGEX = /[\n\v\f\r\u0085\u2028\u2029]+/gu;
 
 // A "suggest a Montessorian" submission. Shared by the contribute form (client)
 // and /api/submit (server), and mirrors profile.schema.json — minus `id`, which
@@ -28,10 +32,21 @@ const optionalText = (max?: number) =>
     .transform((t) => (t === "" ? undefined : t));
 
 const URL_MESSAGE = "Enter a full link, starting with https://";
-const url = z.string().trim().url(URL_MESSAGE).regex(HTTP_URL_REGEX, URL_MESSAGE);
+// The schemas' url pattern is `^https?://`, so an uppercase scheme ("HTTPS://") is lowercased here.
+const url = z
+  .string()
+  .trim()
+  .url(URL_MESSAGE)
+  .regex(HTTP_URL_REGEX, URL_MESSAGE)
+  .transform((link) => link.replace(HTTP_URL_REGEX, (scheme) => scheme.toLowerCase()));
 
 const schoolRef = z.object({
-  name: z.string().trim().min(2),
+  // A new organization's name is written outside the YAML block, in a comment and in
+  // the issue's Markdown, so it has to stay on one line.
+  name: z
+    .string()
+    .transform((name) => name.replaceAll(LINE_BREAKS_REGEX, " "))
+    .pipe(z.string().trim().min(2)),
   /** Existing organization slug; omitted for a new organization */
   organization: z.string().optional(),
 });
@@ -292,6 +307,13 @@ const codeSpan = (text: string) => {
   return `${fence} ${text.replaceAll("\n", " ")} ${fence}`;
 };
 
+/**
+ * The person's name and new organizations' names that have letters slugify drops. Slugs
+ * are permanent URLs, so a maintainer picks them rather than a transliteration guess.
+ */
+export const namesNeedingSlugs = (s: Submission): string[] =>
+  [s.name, ...newOrganizations(s)].filter((name) => NON_LATIN_LETTER_REGEX.test(name));
+
 export const issueBody = (s: Submission): string => {
   const yaml = submissionToYaml(s).trimEnd();
   const fence = fenceFor(yaml);
@@ -304,6 +326,12 @@ export const issueBody = (s: Submission): string => {
     "",
     ...(newOrganizations(s).length
       ? [`**New organizations to add:** ${newOrganizations(s).map(codeSpan).join(", ")}`, ""]
+      : []),
+    ...(namesNeedingSlugs(s).length
+      ? [
+          `**Pick a slug:** these names have letters outside the Latin alphabet, so the slug above is empty or partial: ${namesNeedingSlugs(s).map(codeSpan).join(", ")}`,
+          "",
+        ]
       : []),
     "**Maintainer checklist**",
     "- [ ] Not a duplicate (search the directory and `bun run validate`)",
