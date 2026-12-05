@@ -39,6 +39,19 @@ Every change that affects what the site renders gets checked in a real browser w
 - Tags come from `data/authority/tags.yaml`; add a tag there before using it.
 - Env vars live in `apps/app/.env.schema` (Varlock): add a new one there first, with its type and `@public` only if it may reach the browser. Read it as `process.env.NAME`. Never put a value in the schema, and never print or read `.env.local`.
 
+## Rules and what enforces them
+
+When Karel corrects a mistake, fix it, add its rule here, and enforce it at the highest level that works: architecture, then types, then a lint or test, and docs last.
+
+| Rule | Enforced by |
+| --- | --- |
+| The app imports a workspace package only when `apps/app/package.json` declares it, so turbo and Vercel's ignore step see the dependency | No `@montessorians/*` tsconfig path: an undeclared import fails `typecheck` |
+| Free text from the contribute form never adds lines outside the YAML block | `schoolRef` turns line breaks into spaces; `lib/submission-injection.property.test.ts` |
+| Dates are compared as instants, never as strings | `generate-content.mjs` writes UTC; `compareInstants`; `filter.property.test.ts` |
+| Tags come from `data/authority/tags.yaml` | `bun run validate` |
+| Commit and PR titles are Conventional Commits with lowercase subjects | commitlint (lefthook) and the `PR Title` check |
+| Never guess identifiers, dates, DOIs, or ISBNs | Judgment: `docs/editorial-policy.md` |
+
 # Ultracite Code Standards
 
 This project uses **Ultracite**, a zero-config preset that enforces strict code quality standards through automated formatting and linting.
