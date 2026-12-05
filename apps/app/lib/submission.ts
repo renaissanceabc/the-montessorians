@@ -30,7 +30,13 @@ const optionalText = (max?: number) =>
     .transform((t) => (t === "" ? undefined : t));
 
 const URL_MESSAGE = "Enter a full link, starting with https://";
-const url = z.string().trim().url(URL_MESSAGE).regex(HTTP_URL_REGEX, URL_MESSAGE);
+// The schemas' url pattern is `^https?://`, so an uppercase scheme ("HTTPS://") is lowercased here.
+const url = z
+  .string()
+  .trim()
+  .url(URL_MESSAGE)
+  .regex(HTTP_URL_REGEX, URL_MESSAGE)
+  .transform((link) => link.replace(HTTP_URL_REGEX, (scheme) => scheme.toLowerCase()));
 
 const schoolRef = z.object({
   // A new organization's name is written outside the YAML block, in a comment and in

@@ -52,3 +52,14 @@ test("a new organization's name can't add lines to the YAML or the issue", () =>
     })
   );
 });
+
+test("a link with an uppercase scheme is stored the way the schema accepts", () => {
+  const submission = submissionSchema.parse({
+    kinds: ["alum"],
+    name: "Jane Probe",
+    sources: [{ type: "article", url: "HTTPS://Example.com/A" }],
+    tagline: "Teacher",
+    tags: ["education"],
+  });
+  assert.equal(submission.sources?.[0]?.url, "https://Example.com/A");
+});
