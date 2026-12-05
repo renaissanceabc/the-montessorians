@@ -15,6 +15,7 @@ Every change that affects what the site renders gets checked in a real browser w
 ## Useful skills here
 
 - `agent-browser`: browser verification (above).
+- `verify-montessorians`: launch, check, and drive one feature end to end (directory, record page, contribute form, data API), with a feature map of recipes.
 - `vercel-react-best-practices`, `vercel-composition-patterns`: React and Next.js code.
 - `next-dev-loop`, `next-bundle-optimizer`, `next-cache-components-adoption`, `next-partial-prefetching-adoption` (and their `-optimizer` pairs): Next.js runtime checks, bundle size, and Cache Components / Partial Prefetching.
 - `web-design-guidelines`, `emil-design-eng`, `mobile-native`, `break-ui`: UI review, polish, phone behavior, and worst-case data.
