@@ -10,8 +10,7 @@
     "jsx": "preserve",
     "noEmit": true,
     "paths": {
-      "@/*": ["./*"],
-      "@montessorians/*": ["../../packages/*"]
+      "@/*": ["./*"]
     }
   },
   "exclude": ["node_modules"]
