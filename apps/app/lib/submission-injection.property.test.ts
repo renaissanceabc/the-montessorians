@@ -9,7 +9,7 @@ import { test } from "node:test";
 import * as fc from "fast-check";
 import { load } from "js-yaml";
 
-import { issueBody, submissionSchema, submissionToYaml } from "./submission";
+import { issueBody, namesNeedingSlugs, submissionSchema, submissionToYaml } from "./submission";
 import type { YamlMap } from "./submission";
 
 const LINE_BREAKS = ["\n", "\r", "\r\n", "\v", "\f", "\u0085", "\u2028", "\u2029"];
@@ -62,4 +62,21 @@ test("a link with an uppercase scheme is stored the way the schema accepts", () 
     tags: ["education"],
   });
   assert.equal(submission.sources?.[0]?.url, "https://Example.com/A");
+});
+
+test("names with letters slugify drops ask the maintainer for a slug", () => {
+  const submission = submissionSchema.parse({
+    kinds: ["alum"],
+    name: "馬友友",
+    schools: [{ name: "École 東京" }, { name: "Maple School" }],
+    sources: [{ type: "article", url: "https://example.com/a" }],
+    tagline: "Cellist",
+    tags: ["education"],
+  });
+  assert.deepEqual(namesNeedingSlugs(submission), ["馬友友", "École 東京"]);
+  assert.match(issueBody(submission), /\*\*Pick a slug:\*\*.*` 馬友友 `.*` École 東京 `/u);
+
+  const latin = submissionSchema.parse({ ...submission, name: "José Núñez", schools: [] });
+  assert.deepEqual(namesNeedingSlugs(latin), []);
+  assert.doesNotMatch(issueBody(latin), /Pick a slug/u);
 });

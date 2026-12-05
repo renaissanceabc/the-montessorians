@@ -15,6 +15,8 @@ const NON_ALPHANUMERIC_RUN_REGEX = /[^a-z0-9]+/gu;
 const EDGE_HYPHENS_REGEX = /^-|-$/gu;
 const EMPTY_STRING_KEY_REGEX = /^(?<key>\w+): ''$/gmu;
 const BACKTICK_RUN_REGEX = /`+/gu;
+// A letter from a script other than Latin, which slugify drops.
+const NON_LATIN_LETTER_REGEX = /(?!\p{Script=Latin})\p{L}/u;
 const HTTP_URL_REGEX = /^https?:\/\//iu;
 // Line breaks in every form CommonMark and YAML recognize.
 const LINE_BREAKS_REGEX = /[\n\v\f\r\u0085\u2028\u2029]+/gu;
@@ -305,6 +307,13 @@ const codeSpan = (text: string) => {
   return `${fence} ${text.replaceAll("\n", " ")} ${fence}`;
 };
 
+/**
+ * The person's name and new organizations' names that have letters slugify drops. Slugs
+ * are permanent URLs, so a maintainer picks them rather than a transliteration guess.
+ */
+export const namesNeedingSlugs = (s: Submission): string[] =>
+  [s.name, ...newOrganizations(s)].filter((name) => NON_LATIN_LETTER_REGEX.test(name));
+
 export const issueBody = (s: Submission): string => {
   const yaml = submissionToYaml(s).trimEnd();
   const fence = fenceFor(yaml);
@@ -317,6 +326,12 @@ export const issueBody = (s: Submission): string => {
     "",
     ...(newOrganizations(s).length
       ? [`**New organizations to add:** ${newOrganizations(s).map(codeSpan).join(", ")}`, ""]
+      : []),
+    ...(namesNeedingSlugs(s).length
+      ? [
+          `**Pick a slug:** these names have letters outside the Latin alphabet, so the slug above is empty or partial: ${namesNeedingSlugs(s).map(codeSpan).join(", ")}`,
+          "",
+        ]
       : []),
     "**Maintainer checklist**",
     "- [ ] Not a duplicate (search the directory and `bun run validate`)",
