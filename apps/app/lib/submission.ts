@@ -16,6 +16,8 @@ const EDGE_HYPHENS_REGEX = /^-|-$/gu;
 const EMPTY_STRING_KEY_REGEX = /^(?<key>\w+): ''$/gmu;
 const BACKTICK_RUN_REGEX = /`+/gu;
 const HTTP_URL_REGEX = /^https?:\/\//iu;
+// Line breaks in every form CommonMark and YAML recognize.
+const LINE_BREAKS_REGEX = /[\n\v\f\r\u0085\u2028\u2029]+/gu;
 
 // A "suggest a Montessorian" submission. Shared by the contribute form (client)
 // and /api/submit (server), and mirrors profile.schema.json — minus `id`, which
@@ -31,7 +33,12 @@ const URL_MESSAGE = "Enter a full link, starting with https://";
 const url = z.string().trim().url(URL_MESSAGE).regex(HTTP_URL_REGEX, URL_MESSAGE);
 
 const schoolRef = z.object({
-  name: z.string().trim().min(2),
+  // A new organization's name is written outside the YAML block, in a comment and in
+  // the issue's Markdown, so it has to stay on one line.
+  name: z
+    .string()
+    .transform((name) => name.replaceAll(LINE_BREAKS_REGEX, " "))
+    .pipe(z.string().trim().min(2)),
   /** Existing organization slug; omitted for a new organization */
   organization: z.string().optional(),
 });
