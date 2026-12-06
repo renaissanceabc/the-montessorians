@@ -40,6 +40,9 @@ if [[ -z "$base" ]]; then
 fi
 
 git cat-file -e "${base}^{commit}" 2>/dev/null || build "${base:0:7} isn't in the clone"
+# turbo compares from the merge base, so after a force-push that dropped the deployed
+# commit its changes would never be compared. Build whenever history was rewritten.
+git merge-base --is-ancestor "$base" "$head" 2>/dev/null || build "${base:0:7} isn't an ancestor of ${head:0:7} (history was rewritten)"
 
 turbo="$(node -p "require('./package.json').workspaces.catalog.turbo" 2>/dev/null)" || build "turbo version not found"
 # Dependencies aren't installed yet. npx runs from outside the repo because npm

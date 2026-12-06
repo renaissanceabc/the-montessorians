@@ -91,7 +91,7 @@ const Data = () => {
         <ul>
           {DOWNLOADS.map((d) => (
             <li key={d.href}>
-              <Link href={d.href}>{d.label}</Link> — {d.note}
+              <Link href={d.href}>{d.label}</Link>: {d.note}
             </li>
           ))}
         </ul>
