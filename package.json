@@ -78,6 +78,7 @@
     "test": "turbo test",
     "typecheck": "turbo typecheck",
     "check": "ultracite check",
+    "check:repo": "node scripts/check-repo.mjs",
     "fix": "ultracite fix"
   },
   "devDependencies": {

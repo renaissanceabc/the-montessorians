@@ -19,6 +19,11 @@ pre-commit:
       run: bunx oxfmt {staged_files} && node scripts/validate.js
       stage_fixed: true
 
+    # Workflow, skill, and env schema rules (scripts/check-repo.mjs).
+    - name: repo-rules
+      glob: "{.github/**,.agents/**,.claude/**,skills-lock.json,apps/app/.env.schema}"
+      run: node scripts/check-repo.mjs
+
 commit-msg:
   jobs:
     - name: commitlint
