@@ -5,7 +5,7 @@ description: Check the change before opening a pull request. Use when work is ab
 
 # Verify before PR
 
-Follow "Verify your work before calling it done" in `AGENTS.md`:
+Follow the first bullet of `AGENTS.md`:
 
 1. `bun run check`, `bunx turbo run typecheck test`, and `bun run validate` when `data/` changed.
 2. If a workflow file changed, run actionlint on it.
