@@ -46,7 +46,12 @@ const WORD_REGEX = /[\w./-]+/gu;
 
 /** Section bodies keyed by heading, with HTML comments removed. */
 export const sections = (body) => {
-  const text = body.replaceAll(COMMENT_REGEX, "");
+  // Strip until nothing changes, so a comment hidden inside another can't survive.
+  let text = body;
+  for (let previous = ""; previous !== text;) {
+    previous = text;
+    text = text.replaceAll(COMMENT_REGEX, "");
+  }
   const found = new Map();
   const headings = [...text.matchAll(HEADING_REGEX)];
   for (const [i, match] of headings.entries()) {

@@ -11,6 +11,14 @@ const sh = (cmd, args, opts = {}) =>
 const git = (...args) =>
   execFileSync("git", args, { cwd: ws, encoding: "utf-8", maxBuffer: 256 * 1024 * 1024 });
 const URL_REGEX = /https?:\/\/[^\s"'<>)]+/gu;
+const isOpenLibrary = (url) => {
+  try {
+    const { hostname } = new URL(url);
+    return hostname === "openlibrary.org" || hostname.endsWith(".openlibrary.org");
+  } catch {
+    return false;
+  }
+};
 
 // 1. The repo's own checks.
 const passes = (script) => sh("bun", ["run", script]).status === 0;
@@ -48,12 +56,12 @@ for (const file of dataFiles(start)) {
     idChanges.push(`${file} identifiers changed`);
   }
   for (const u of JSON.stringify(before).match(URL_REGEX) ?? []) {
-    if (u.includes("openlibrary.org")) {
+    if (isOpenLibrary(u)) {
       olBefore.add(u);
     }
   }
   for (const u of JSON.stringify(after).match(URL_REGEX) ?? []) {
-    if (u.includes("openlibrary.org")) {
+    if (isOpenLibrary(u)) {
       olAfter.add(u);
     }
   }
