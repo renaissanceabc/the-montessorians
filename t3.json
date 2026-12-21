@@ -1,0 +1,21 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "defaultThreadEnvMode": "worktree",
+  "scripts": [
+    {
+      "name": "View Git status",
+      "command": "git status --short --branch",
+      "icon": "debug"
+    },
+    {
+      "name": "Repository checks",
+      "command": "bun run check && bun run check:repo",
+      "icon": "test"
+    },
+    {
+      "name": "Validate dataset",
+      "command": "bun run validate",
+      "icon": "test"
+    }
+  ]
+}
