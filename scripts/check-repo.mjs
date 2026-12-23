@@ -62,7 +62,15 @@ const BLOCK_TAGS = new Set(
     "thead tr ul"
   ).split(" ")
 );
-const RANGE_DASH_REGEX = /(?<=[\uFFFC\d]\s*)–(?=\s*(?:[\uFFFC\d]|present\b))/gu;
+// What can stand at either end of a range: a number, an interpolation or a month.
+const MONTH =
+  "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|" +
+  "Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\b\\.?";
+const RANGE_END = `[\\uFFFC\\d]|${MONTH}`;
+const RANGE_DASH_REGEX = new RegExp(
+  `(?<=(?:${RANGE_END})\\s*)–(?=\\s*(?:${RANGE_END}|present\\b))`,
+  "gu"
+);
 const EM_OR_SPACED_EN_DASH_REGEX = /[—―]|(?<=\s)–|–(?=\s)/u;
 // Needs text (or the single space of a separator like " - ") before it on the same line,
 // which leaves markdown list markers alone.
@@ -75,7 +83,7 @@ const EMPTY_VALUE_REGEX = /^[—–-]$/u;
 const ENTITIES = [
   [/&(?:mdash|#8212|#x2014);/giu, "—"],
   [/&(?:ndash|#8211|#x2013);/giu, "–"],
-  [/&(?:nbsp|#160|#xa0);/giu, " "],
+  [/&(?:nbsp|#160|#xa0);|[\u00A0\u2009\u202F]/giu, " "],
 ];
 
 const decodeDashEntities = (text) => {
@@ -233,8 +241,9 @@ const checkNoPersonalEmails = () => {
 };
 
 /** Where the first prose dash sits in a line of rendered text, or -1. */
-const proseDashIndex = (line) => {
-  if (EMPTY_VALUE_REGEX.test(line)) {
+const proseDashIndex = (line, isJsx) => {
+  // Markup pads a lone placeholder with spaces; a " - " string is a separator.
+  if (EMPTY_VALUE_REGEX.test(isJsx ? line.trim() : line)) {
     return -1;
   }
   const text = line.replace(RANGE_DASH_REGEX, "~");
@@ -269,6 +278,18 @@ const queueAttributes = (node, queue) => {
   ts.forEachChild(node, (child) => queueAttributes(child, queue));
 };
 
+const isElement = (node) => ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node);
+
+// Elements written back to back are separate fields, as in a grid, so `null` marks a break.
+const splitFields = (children) => {
+  const shown = children.filter(
+    (child) => !ts.isJsxText(child) || renderedJsxText(child.text) !== ""
+  );
+  return shown.flatMap((child, index) =>
+    index > 0 && isElement(child) && isElement(shown[index - 1]) ? [null, child] : [child]
+  );
+};
+
 /** Line numbers in a TypeScript source where site prose uses a dash. */
 export const findProseDashes = (file, source) => {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
@@ -287,10 +308,9 @@ export const findProseDashes = (file, source) => {
     let offset = 0;
     const joined = parts.map((item) => item.text).join("");
     for (const block of joined.split(BREAK)) {
-      const line = isJsx ? block.trim() : block;
-      const found = proseDashIndex(line);
+      const found = proseDashIndex(block, isJsx);
       if (found !== -1) {
-        const index = offset + block.indexOf(line) + found;
+        const index = offset + found;
         let end = 0;
         for (const item of parts) {
           const begin = end;
@@ -309,7 +329,9 @@ export const findProseDashes = (file, source) => {
 
   // Fills `parts` with a JSX tree's text and `queue` with the code inside it.
   const render = (node, parts, queue) => {
-    if (ts.isJsxText(node)) {
+    if (node === null) {
+      parts.push({ text: BREAK });
+    } else if (ts.isJsxText(node)) {
       parts.push(part(renderedJsxText(node.text), node));
     } else if (ts.isJsxExpression(node)) {
       // `{/* comment */}` renders nothing.
@@ -323,7 +345,7 @@ export const findProseDashes = (file, source) => {
         queue.push(node.expression);
       }
     } else if (ts.isJsxFragment(node)) {
-      for (const child of node.children) {
+      for (const child of splitFields(node.children)) {
         render(child, parts, queue);
       }
     } else {
@@ -337,7 +359,7 @@ export const findProseDashes = (file, source) => {
       } else {
         queue.push(opening.attributes);
         if (ts.isJsxElement(node)) {
-          for (const child of node.children) {
+          for (const child of splitFields(node.children)) {
             render(child, parts, queue);
           }
         } else if (edge.length === 0) {

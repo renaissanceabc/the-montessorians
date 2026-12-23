@@ -25,6 +25,8 @@ const flagged = [
   ["dash wrapped in an element", "<p>Alumni <span>—</span> read more</p>"],
   ["attribute on a quotation", '<blockquote aria-label="Alumni — more">Quote</blockquote>'],
   ["attribute inside code", '<code><a title="Alumni — more">x</a></code>'],
+  ["hyphen in a conditional fragment", "<p>{name}{role && <> - {role}</>}</p>"],
+  ["hyphen after a nonbreaking space", "<p>Alumni\u00A0- read more</p>"],
   ["dash outside the quotation", "<div><blockquote>“Yes.”</blockquote><p>So — no</p></div>"],
 ];
 
@@ -33,6 +35,9 @@ const allowed = [
   ["indented empty expression", '<td>\n  {"—"}\n</td>'],
   ["empty cell beside a label", "<tr>\n  <td>Born</td>\n  <td>—</td>\n</tr>"],
   ["range across elements", "<p><time>{from}</time> – <time>{to}</time></p>"],
+  ["month range", "<p>March 2020 – June 2024</p>"],
+  ["short month range", "<p>Jun – Aug 2024</p>"],
+  ["adjacent fields", "<div><span>Born</span><span>—</span></div>"],
   ["empty cell", "<td>\n  —\n</td>"],
   ["compound word", "<p>A well-known, child-led school</p>"],
   ["sort label", 'const a = { label: "A–Z" };'],

@@ -10,7 +10,7 @@ Avoid dashes in prose. Split the sentence or use a comma. Keep hyphens in compou
 - code inside `code` or `pre`
 - a string that is only a dash, such as `—` for an empty field
 - an unspaced en dash, such as `A–Z`
-- a spaced en dash between two values, such as `{from} – {to}` or `1907 – present`
+- a spaced en dash in a range of numbers, months or values, such as `{from} – {to}`, `March 2020 – June 2024` or `1907 – present`
 
 It can't tell what a value holds, so don't use the last form to join two names or titles. It doesn't read `data/`.
 
