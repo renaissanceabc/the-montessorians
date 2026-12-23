@@ -1,5 +1,5 @@
 import { config, withAnalyzer } from "@montessorians/next-config";
-import { sentryEnabled, withLogging, withSentry } from "@montessorians/observability/next-config";
+import { sentryEnabled, withSentry } from "@montessorians/observability/next-config";
 import { varlockNextConfigPlugin } from "@varlock/nextjs-integration/plugin";
 import { withBotId } from "botid/next/config";
 import type { NextConfig } from "next";
@@ -12,7 +12,7 @@ import authorityRedirects from "./lib/content/redirects.generated.json";
 const withVarlock = varlockNextConfigPlugin();
 
 // A copy: the shared base config must not be mutated (its redirects are wrapped below).
-let nextConfig: NextConfig = { ...withLogging(config) };
+let nextConfig: NextConfig = { ...config };
 const baseRedirects = config.redirects;
 const baseHeaders = config.headers;
 

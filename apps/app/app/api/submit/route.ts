@@ -1,4 +1,5 @@
 import { log } from "@montessorians/observability/log";
+import { withRouteSpan } from "@montessorians/observability/route";
 import { checkBotId } from "botid/server";
 import { NextResponse } from "next/server";
 
@@ -47,7 +48,7 @@ const parseSubmission = (text: string) => {
  * docs/operations.md), a 32 KB body cap enforced while reading (before any
  * parsing), and Vercel BotID, which runs alongside the body read.
  */
-export const POST = async (request: Request) => {
+const postHandler = async (request: Request) => {
   const rate = limiter.check(clientIp(request));
   if (!rate.allowed) {
     return tooManyRequests(rate);
@@ -89,8 +90,8 @@ export const POST = async (request: Request) => {
   let token: string;
   try {
     token = await getInstallationToken(app);
-  } catch (error) {
-    log.error("Submit: GitHub App token request failed", { error: String(error) });
+  } catch {
+    log.error("Submit: GitHub App token request failed");
     return NextResponse.json({ error: "Could not create the request" }, { status: 502 });
   }
 
@@ -110,7 +111,7 @@ export const POST = async (request: Request) => {
   });
 
   if (!response.ok) {
-    log.error("Submit: GitHub issue creation failed", { status: response.status });
+    log.error("Submit: GitHub issue creation failed");
     return NextResponse.json({ error: "Could not create the request" }, { status: 502 });
   }
 
@@ -119,3 +120,5 @@ export const POST = async (request: Request) => {
   const issue = (await response.json()) as { html_url: string; number: number };
   return NextResponse.json({ number: issue.number, url: issue.html_url }, { status: 201 });
 };
+
+export const POST = withRouteSpan("POST /api/submit", postHandler);

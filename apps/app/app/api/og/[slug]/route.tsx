@@ -52,9 +52,8 @@ const generateProfileImageResponse = (params: {
   profile: { name: string; imageUrl: string };
   backgroundImageUrl: string;
   profileImageUrl: string;
-  slug: string;
 }): ImageResponse => {
-  const { profile, backgroundImageUrl, profileImageUrl, slug } = params;
+  const { profile, backgroundImageUrl, profileImageUrl } = params;
 
   const [firstName, lastName] = splitName(profile.name);
   const firstNameSize = getFontSize(firstName.length, 104);
@@ -145,10 +144,8 @@ const generateProfileImageResponse = (params: {
 
     return response;
   } catch (imageError) {
-    log.error("OG image: Failed to create ImageResponse with font", {
-      error: parseError(imageError),
-      slug,
-    });
+    parseError(imageError);
+    log.error("OG image: Failed to create ImageResponse with font");
 
     // Retry without font as fallback
     const firstNameSizeNoFont = getFontSize(firstName.length, 104);
@@ -240,7 +237,7 @@ const generateProfileImageResponse = (params: {
 };
 
 // Generate fallback response
-const generateFallbackResponse = async (slug?: string): Promise<Response> => {
+const generateFallbackResponse = async (): Promise<Response> => {
   const backgroundImageUrl = await imageFileToDataUrl("og.png");
 
   try {
@@ -265,10 +262,8 @@ const generateFallbackResponse = async (slug?: string): Promise<Response> => {
 
     return response;
   } catch (fallbackError) {
-    log.error("OG image: Failed to create fallback ImageResponse", {
-      error: parseError(fallbackError),
-      slug,
-    });
+    parseError(fallbackError);
+    log.error("OG image: Failed to create fallback ImageResponse");
 
     // Last resort: return a simple text response
     return new Response("Failed to generate image", {
@@ -313,16 +308,13 @@ export const GET = async (_request: Request, { params }: { params: Promise<{ slu
         backgroundImageUrl,
         profile: { imageUrl: profile.imageUrl, name: profile.name },
         profileImageUrl,
-        slug,
       })
     );
   } catch (error) {
-    log.error("OG image: Error generating image", {
-      error: parseError(error),
-      slug,
-    });
+    parseError(error);
+    log.error("OG image: Error generating image");
 
     // Fallback to simple background image
-    return generateFallbackResponse(slug);
+    return generateFallbackResponse();
   }
 };
