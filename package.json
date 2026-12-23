@@ -41,7 +41,7 @@
       "all-contributors-cli": "^6.26.1",
       "class-variance-authority": "^0.7.1",
       "date-fns": "^4.1.0",
-      "import-in-the-middle": "2.0.1",
+      "import-in-the-middle": "3.7.2",
       "js-yaml": "^4.1.1",
       "lucide-react": "^1.89.0",
       "next": "^16.1.1",
