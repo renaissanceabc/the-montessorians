@@ -48,18 +48,28 @@ const SCHEMA_ITEM_REGEX = /^(?<name>[A-Z][A-Z0-9_]*)=(?<value>.*)$/u;
 // A schema item may point at another variable or call a Varlock function, never hold a literal.
 const SCHEMA_REFERENCE_REGEX = /^(?:\$[A-Z_][A-Z0-9_]*|[a-z][A-Za-z]*\(.*\))$/u;
 
-// DESIGN.md "Copy". Every interpolation or child element becomes VALUE, so a dash is
-// read next to its neighbours and not as a lone fragment.
+// DESIGN.md "Copy". JSX is read as it renders, so a dash is judged next to its neighbours.
+// VALUE stands for an interpolation, OMITTED for text that isn't prose, BREAK for a block edge.
 const VALUE = "\uFFFC";
+const OMITTED = "\uFFFD";
+const BREAK = "\0";
 // Quotations and code are not the site's prose.
 const NOT_PROSE_TAGS = new Set(["blockquote", "cite", "code", "pre", "q"]);
+const BLOCK_TAGS = new Set(
+  (
+    "address article aside blockquote br dd div dl dt figcaption figure footer form " +
+    "h1 h2 h3 h4 h5 h6 header hr li main nav ol p pre section table tbody td tfoot th " +
+    "thead tr ul"
+  ).split(" ")
+);
 const RANGE_DASH_REGEX = /(?<=[\uFFFC\d]\s*)–(?=\s*(?:[\uFFFC\d]|present\b))/gu;
-const EM_OR_SPACED_EN_DASH_REGEX = /[—―]|\s–|–\s/u;
+const EM_OR_SPACED_EN_DASH_REGEX = /[—―]|(?<=\s)–|–(?=\s)/u;
 // Needs text (or the single space of a separator like " - ") before it on the same line,
 // which leaves markdown list markers alone.
-const SPACED_HYPHEN_REGEX = /(?:^[ \t]|[^\s][ \t]+)-{1,2}(?=\s|$)/u;
+const SPACED_HYPHEN_REGEX = /(?<=^[ \t]|[^\s][ \t]+)-{1,2}(?=\s|$)/u;
 const CSS_MATH_REGEX = /\b(?:calc|clamp|max|min)\(/u;
-const RAW_DASH_REGEX = /[—―–-]|&[mn]dash;|&#/u;
+const DASH_REGEX = /[—―–-]/gu;
+const WRITTEN_DASH_REGEX = /[—―–-]|&(?:[mn]dash|#821[12]|#x201[34]);|\\u201[345]/giu;
 // A string that is only a dash marks an empty value.
 const EMPTY_VALUE_REGEX = /^[—–-]$/u;
 const ENTITIES = [
@@ -222,15 +232,41 @@ const checkNoPersonalEmails = () => {
   }
 };
 
-const hasProseDash = (line) => {
+/** Where the first prose dash sits in a line of rendered text, or -1. */
+const proseDashIndex = (line) => {
   if (EMPTY_VALUE_REGEX.test(line)) {
-    return false;
+    return -1;
   }
   const text = line.replace(RANGE_DASH_REGEX, "~");
-  return (
-    EM_OR_SPACED_EN_DASH_REGEX.test(text) ||
-    (!CSS_MATH_REGEX.test(text) && SPACED_HYPHEN_REGEX.test(text))
-  );
+  const dash = EM_OR_SPACED_EN_DASH_REGEX.exec(text);
+  if (dash) {
+    return dash.index;
+  }
+  return CSS_MATH_REGEX.test(text) ? -1 : (SPACED_HYPHEN_REGEX.exec(text)?.index ?? -1);
+};
+
+/** JSX text as React renders it: indentation and line breaks between tags disappear. */
+const renderedJsxText = (raw) => {
+  const lines = raw.split(/\r?\n/u);
+  return lines
+    .map((line, index) => {
+      const start = index === 0 ? line : line.trimStart();
+      return index === lines.length - 1 ? start : start.trimEnd();
+    })
+    .filter(Boolean)
+    .join(" ");
+};
+
+// A part is a piece of rendered text and, if it was written out, the node it came from.
+const part = (text, node) => ({ node, text: decodeDashEntities(text) });
+
+// Text that isn't prose can still carry prose attributes, such as aria-label.
+const queueAttributes = (node, queue) => {
+  if (ts.isJsxAttributes(node)) {
+    queue.push(node);
+    return;
+  }
+  ts.forEachChild(node, (child) => queueAttributes(child, queue));
 };
 
 /** Line numbers in a TypeScript source where site prose uses a dash. */
@@ -238,64 +274,102 @@ export const findProseDashes = (file, source) => {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
   const lines = new Set();
 
-  // A part is a piece of rendered text and the node it came from, if it has its own text.
-  const check = (parts) => {
-    if (!hasProseDash(parts.map((part) => part.text).join(""))) {
-      return;
+  const report = (written, index) => {
+    const { node, text } = written;
+    const start = ts.isJsxText(node) ? node.pos : node.getStart(tree);
+    const nth = text.slice(0, index).match(DASH_REGEX)?.length ?? 0;
+    const match = [...source.slice(start, node.end).matchAll(WRITTEN_DASH_REGEX)][nth];
+    lines.add(tree.getLineAndCharacterOfPosition(start + (match?.index ?? 0)).line + 1);
+  };
+
+  // Checks each block of text, then points at the part holding the dash.
+  const check = (parts, isJsx) => {
+    let offset = 0;
+    const joined = parts.map((item) => item.text).join("");
+    for (const block of joined.split(BREAK)) {
+      const line = isJsx ? block.trim() : block;
+      const found = proseDashIndex(line);
+      if (found !== -1) {
+        const index = offset + block.indexOf(line) + found;
+        let end = 0;
+        for (const item of parts) {
+          const begin = end;
+          end += item.text.length;
+          if (index < end) {
+            if (item.node) {
+              report(item, index - begin);
+            }
+            break;
+          }
+        }
+      }
+      offset += block.length + 1;
     }
-    const written = parts.filter((part) => part.node);
-    const { node } = written.find((part) => /[—―–-]/u.test(part.text)) ?? written[0] ?? parts[0];
-    const start = node.pos;
-    const offset = Math.max(source.slice(start, node.end).search(RAW_DASH_REGEX), 0);
-    lines.add(tree.getLineAndCharacterOfPosition(start + offset).line + 1);
+  };
+
+  // Fills `parts` with a JSX tree's text and `queue` with the code inside it.
+  const render = (node, parts, queue) => {
+    if (ts.isJsxText(node)) {
+      parts.push(part(renderedJsxText(node.text), node));
+    } else if (ts.isJsxExpression(node)) {
+      // `{/* comment */}` renders nothing.
+      if (!node.expression) {
+        return;
+      }
+      if (ts.isStringLiteralLike(node.expression)) {
+        parts.push(part(node.expression.text, node.expression));
+      } else {
+        parts.push({ text: VALUE });
+        queue.push(node.expression);
+      }
+    } else if (ts.isJsxFragment(node)) {
+      for (const child of node.children) {
+        render(child, parts, queue);
+      }
+    } else {
+      const opening = ts.isJsxElement(node) ? node.openingElement : node;
+      const tag = opening.tagName.getText(tree);
+      const edge = BLOCK_TAGS.has(tag) ? [{ text: BREAK }] : [];
+      parts.push(...edge);
+      if (NOT_PROSE_TAGS.has(tag)) {
+        parts.push({ text: OMITTED });
+        queueAttributes(node, queue);
+      } else {
+        queue.push(opening.attributes);
+        if (ts.isJsxElement(node)) {
+          for (const child of node.children) {
+            render(child, parts, queue);
+          }
+        } else if (edge.length === 0) {
+          parts.push({ text: VALUE });
+        }
+      }
+      parts.push(...edge);
+    }
   };
 
   const visit = (node) => {
-    if (ts.isJsxElement(node) && NOT_PROSE_TAGS.has(node.openingElement.tagName.getText(tree))) {
-      return;
-    }
-    if (ts.isJsxElement(node) || ts.isJsxFragment(node)) {
-      if (ts.isJsxElement(node)) {
-        visit(node.openingElement);
-      }
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) {
       const parts = [];
-      for (const child of node.children) {
-        if (ts.isJsxText(child)) {
-          const text = decodeDashEntities(child.text).replaceAll(/\s+/gu, " ");
-          parts.push({ node: child, text: node.children.length === 1 ? text.trim() : text });
-        } else if (
-          ts.isJsxExpression(child) &&
-          child.expression &&
-          ts.isStringLiteralLike(child.expression)
-        ) {
-          parts.push({ node: child, text: child.expression.text });
-        } else {
-          // `{/* comment */}` renders nothing.
-          if (!ts.isJsxExpression(child) || child.expression) {
-            parts.push({ text: VALUE });
-          }
-          visit(child);
-        }
-      }
-      if (parts.some((part) => part.node)) {
-        check(parts);
+      const queue = [];
+      render(node, parts, queue);
+      check(parts, true);
+      for (const nested of queue) {
+        visit(nested);
       }
       return;
     }
     if (ts.isTemplateExpression(node)) {
-      const parts = [{ node: node.head, text: decodeDashEntities(node.head.text) }];
+      const parts = [part(node.head.text, node.head)];
       for (const span of node.templateSpans) {
-        parts.push(
-          { text: VALUE },
-          { node: span.literal, text: decodeDashEntities(span.literal.text) }
-        );
+        parts.push({ text: VALUE }, part(span.literal.text, span.literal));
         visit(span.expression);
       }
-      check(parts);
+      check(parts, false);
       return;
     }
     if (ts.isStringLiteralLike(node)) {
-      check([{ node, text: decodeDashEntities(node.text) }]);
+      check([part(node.text, node)], false);
       return;
     }
     ts.forEachChild(node, visit);

@@ -21,11 +21,18 @@ const flagged = [
   ["en dash before words", "const a = `${name} – a life`;"],
   ["dash beside an interpolation", "const a = `Born in ${city} — raised there`;"],
   ["dash joining two values", '<p>{a}{" — "}{b}</p>'],
+  ["dash between elements with text", "<p><strong>Alumni</strong> – <a>learn more</a></p>"],
+  ["dash wrapped in an element", "<p>Alumni <span>—</span> read more</p>"],
+  ["attribute on a quotation", '<blockquote aria-label="Alumni — more">Quote</blockquote>'],
+  ["attribute inside code", '<code><a title="Alumni — more">x</a></code>'],
   ["dash outside the quotation", "<div><blockquote>“Yes.”</blockquote><p>So — no</p></div>"],
 ];
 
 const allowed = [
   ["empty value", 'const a = `**Bio**: ${bio ?? "—"}`;'],
+  ["indented empty expression", '<td>\n  {"—"}\n</td>'],
+  ["empty cell beside a label", "<tr>\n  <td>Born</td>\n  <td>—</td>\n</tr>"],
+  ["range across elements", "<p><time>{from}</time> – <time>{to}</time></p>"],
   ["empty cell", "<td>\n  —\n</td>"],
   ["compound word", "<p>A well-known, child-led school</p>"],
   ["sort label", 'const a = { label: "A–Z" };'],
@@ -58,4 +65,9 @@ for (const [name, source] of allowed) {
 test("reports the line of the dash", () => {
   const source = '<div>\n  <p>\n    One\n    two — three\n  </p>\n  {a}\n  {" - "}\n</div>';
   assert.deepEqual(findProseDashes("fixture.tsx", source), [4, 7]);
+});
+
+test("points past an allowed hyphen to the dash", () => {
+  const source = "<p>Child-led schools\n  welcome everyone — join us.</p>";
+  assert.deepEqual(findProseDashes("fixture.tsx", source), [2]);
 });
