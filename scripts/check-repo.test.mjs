@@ -1,0 +1,61 @@
+/* oxlint-disable no-template-curly-in-string -- the fixtures are source code */
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { findProseDashes } from "./check-repo.mjs";
+
+const flagged = [
+  ["em dash in JSX text", "<p>Alumni — and more</p>"],
+  ["unspaced em dash", "<p>Alumni—and more</p>"],
+  ["em dash entity", "<p>Alumni&mdash;and more</p>"],
+  ["numeric entity", "<p>Alumni &#x2014; more</p>"],
+  ["escaped em dash", 'const a = "Alumni \\u2014 more";'],
+  ["attribute copy", '<img alt="Jane Doe – portrait" />'],
+  ["spaced en dash", 'const a = "Alumni – and more";'],
+  ["spaced hyphen", "<p>Alumni - and more</p>"],
+  ["double hyphen", 'const a = "Alumni -- and more";'],
+  ["hyphen after an expression", "<p>{name} - a life</p>"],
+  ["hyphen after an element", "<p><b>Note</b> - read this</p>"],
+  ["hyphen after a JSX space", '<p>Alumni{" "}- more</p>'],
+  ["separator string", 'const a = names.join(" - ");'],
+  ["en dash before words", "const a = `${name} – a life`;"],
+  ["dash beside an interpolation", "const a = `Born in ${city} — raised there`;"],
+  ["dash joining two values", '<p>{a}{" — "}{b}</p>'],
+  ["dash outside the quotation", "<div><blockquote>“Yes.”</blockquote><p>So — no</p></div>"],
+];
+
+const allowed = [
+  ["empty value", 'const a = `**Bio**: ${bio ?? "—"}`;'],
+  ["empty cell", "<td>\n  —\n</td>"],
+  ["compound word", "<p>A well-known, child-led school</p>"],
+  ["sort label", 'const a = { label: "A–Z" };'],
+  ["year range", "const a = `${from}–${to}`;"],
+  ["spaced range", "const a = `${from} – ${to}`;"],
+  ["open range", "const a = `${from} – present`;"],
+  ["range in JSX", "<span>{from} – {to}</span>"],
+  ["quotation credit", "<blockquote>“Follow the child.” – Maria Montessori</blockquote>"],
+  ["cited credit", "<cite>— Maria Montessori</cite>"],
+  ["code", "<code>bun run verify:ui -- http://localhost:3010</code>"],
+  ["markdown list", "const a = `# People\\n\\n- ${name}\\n  - ${role}`;"],
+  ["list item", 'const a = "- Jane Doe";'],
+  ["arithmetic", "const a = items[i - 1];"],
+  ["CSS math", 'const a = { width: "calc(100% - 4px)" };'],
+  ["comment", "<p>{/* a — b */}Alumni</p>; // c — d"],
+];
+
+for (const [name, source] of flagged) {
+  test(`flags ${name}`, () => {
+    assert.notDeepEqual(findProseDashes("fixture.tsx", source), []);
+  });
+}
+
+for (const [name, source] of allowed) {
+  test(`allows ${name}`, () => {
+    assert.deepEqual(findProseDashes("fixture.tsx", source), []);
+  });
+}
+
+test("reports the line of the dash", () => {
+  const source = '<div>\n  <p>\n    One\n    two — three\n  </p>\n  {a}\n  {" - "}\n</div>';
+  assert.deepEqual(findProseDashes("fixture.tsx", source), [4, 7]);
+});

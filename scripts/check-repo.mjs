@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { load } from "js-yaml";
+import ts from "typescript";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -46,6 +47,34 @@ const ALLOWED_EMAIL_REGEX =
 const SCHEMA_ITEM_REGEX = /^(?<name>[A-Z][A-Z0-9_]*)=(?<value>.*)$/u;
 // A schema item may point at another variable or call a Varlock function, never hold a literal.
 const SCHEMA_REFERENCE_REGEX = /^(?:\$[A-Z_][A-Z0-9_]*|[a-z][A-Za-z]*\(.*\))$/u;
+
+// DESIGN.md "Copy". Every interpolation or child element becomes VALUE, so a dash is
+// read next to its neighbours and not as a lone fragment.
+const VALUE = "\uFFFC";
+// Quotations and code are not the site's prose.
+const NOT_PROSE_TAGS = new Set(["blockquote", "cite", "code", "pre", "q"]);
+const RANGE_DASH_REGEX = /(?<=[\uFFFC\d]\s*)–(?=\s*(?:[\uFFFC\d]|present\b))/gu;
+const EM_OR_SPACED_EN_DASH_REGEX = /[—―]|\s–|–\s/u;
+// Needs text (or the single space of a separator like " - ") before it on the same line,
+// which leaves markdown list markers alone.
+const SPACED_HYPHEN_REGEX = /(?:^[ \t]|[^\s][ \t]+)-{1,2}(?=\s|$)/u;
+const CSS_MATH_REGEX = /\b(?:calc|clamp|max|min)\(/u;
+const RAW_DASH_REGEX = /[—―–-]|&[mn]dash;|&#/u;
+// A string that is only a dash marks an empty value.
+const EMPTY_VALUE_REGEX = /^[—–-]$/u;
+const ENTITIES = [
+  [/&(?:mdash|#8212|#x2014);/giu, "—"],
+  [/&(?:ndash|#8211|#x2013);/giu, "–"],
+  [/&(?:nbsp|#160|#xa0);/giu, " "],
+];
+
+const decodeDashEntities = (text) => {
+  let result = text;
+  for (const [entity, character] of ENTITIES) {
+    result = result.replace(entity, character);
+  }
+  return result;
+};
 
 const problems = [];
 const fail = (where, message) => problems.push(`${where}: ${message}`);
@@ -193,6 +222,103 @@ const checkNoPersonalEmails = () => {
   }
 };
 
+const hasProseDash = (line) => {
+  if (EMPTY_VALUE_REGEX.test(line)) {
+    return false;
+  }
+  const text = line.replace(RANGE_DASH_REGEX, "~");
+  return (
+    EM_OR_SPACED_EN_DASH_REGEX.test(text) ||
+    (!CSS_MATH_REGEX.test(text) && SPACED_HYPHEN_REGEX.test(text))
+  );
+};
+
+/** Line numbers in a TypeScript source where site prose uses a dash. */
+export const findProseDashes = (file, source) => {
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+  const lines = new Set();
+
+  // A part is a piece of rendered text and the node it came from, if it has its own text.
+  const check = (parts) => {
+    if (!hasProseDash(parts.map((part) => part.text).join(""))) {
+      return;
+    }
+    const written = parts.filter((part) => part.node);
+    const { node } = written.find((part) => /[—―–-]/u.test(part.text)) ?? written[0] ?? parts[0];
+    const start = node.pos;
+    const offset = Math.max(source.slice(start, node.end).search(RAW_DASH_REGEX), 0);
+    lines.add(tree.getLineAndCharacterOfPosition(start + offset).line + 1);
+  };
+
+  const visit = (node) => {
+    if (ts.isJsxElement(node) && NOT_PROSE_TAGS.has(node.openingElement.tagName.getText(tree))) {
+      return;
+    }
+    if (ts.isJsxElement(node) || ts.isJsxFragment(node)) {
+      if (ts.isJsxElement(node)) {
+        visit(node.openingElement);
+      }
+      const parts = [];
+      for (const child of node.children) {
+        if (ts.isJsxText(child)) {
+          const text = decodeDashEntities(child.text).replaceAll(/\s+/gu, " ");
+          parts.push({ node: child, text: node.children.length === 1 ? text.trim() : text });
+        } else if (
+          ts.isJsxExpression(child) &&
+          child.expression &&
+          ts.isStringLiteralLike(child.expression)
+        ) {
+          parts.push({ node: child, text: child.expression.text });
+        } else {
+          // `{/* comment */}` renders nothing.
+          if (!ts.isJsxExpression(child) || child.expression) {
+            parts.push({ text: VALUE });
+          }
+          visit(child);
+        }
+      }
+      if (parts.some((part) => part.node)) {
+        check(parts);
+      }
+      return;
+    }
+    if (ts.isTemplateExpression(node)) {
+      const parts = [{ node: node.head, text: decodeDashEntities(node.head.text) }];
+      for (const span of node.templateSpans) {
+        parts.push(
+          { text: VALUE },
+          { node: span.literal, text: decodeDashEntities(span.literal.text) }
+        );
+        visit(span.expression);
+      }
+      check(parts);
+      return;
+    }
+    if (ts.isStringLiteralLike(node)) {
+      check([{ node, text: decodeDashEntities(node.text) }]);
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+
+  visit(tree);
+  return [...lines].toSorted((a, b) => a - b);
+};
+
+const checkSiteCopy = () => {
+  const files = trackedFiles().filter(
+    (file) =>
+      /^(?:apps|packages)\/.+\.tsx?$/u.test(file) &&
+      !/\.(?:test\.tsx?|d\.ts)$/u.test(file) &&
+      exists(file)
+  );
+  for (const file of files) {
+    for (const line of findProseDashes(file, read(file))) {
+      fail(`${file}:${line}`, "dash in site prose; split the sentence or use a comma (DESIGN.md)");
+    }
+  }
+};
+
 const checkEnvSchema = () => {
   const file = "apps/app/.env.schema";
   for (const [index, line] of read(file).split("\n").entries()) {
@@ -221,6 +347,7 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   checkActionPins();
   checkSkills();
   checkNoPersonalEmails();
+  checkSiteCopy();
   checkEnvSchema();
   checkPackageManager();
   if (problems.length > 0) {
