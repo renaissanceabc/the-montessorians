@@ -12,6 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { load } from "js-yaml";
+import ts from "typescript";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
 
@@ -46,6 +47,52 @@ const ALLOWED_EMAIL_REGEX =
 const SCHEMA_ITEM_REGEX = /^(?<name>[A-Z][A-Z0-9_]*)=(?<value>.*)$/u;
 // A schema item may point at another variable or call a Varlock function, never hold a literal.
 const SCHEMA_REFERENCE_REGEX = /^(?:\$[A-Z_][A-Z0-9_]*|[a-z][A-Za-z]*\(.*\))$/u;
+
+// DESIGN.md "Copy". JSX is read as it renders, so a dash is judged next to its neighbours.
+// VALUE stands for an interpolation, OMITTED for text that isn't prose, BREAK for a block edge.
+const VALUE = "\uFFFC";
+const OMITTED = "\uFFFD";
+const BREAK = "\0";
+// Quotations and code are not the site's prose.
+const NOT_PROSE_TAGS = new Set(["blockquote", "cite", "code", "pre", "q"]);
+const BLOCK_TAGS = new Set(
+  (
+    "address article aside blockquote br dd div dl dt figcaption figure footer form " +
+    "h1 h2 h3 h4 h5 h6 header hr li main nav ol p pre section table tbody td tfoot th " +
+    "thead tr ul"
+  ).split(" ")
+);
+// What can stand at either end of a range: a number, an interpolation or a month.
+const MONTH =
+  "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|" +
+  "Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\b\\.?";
+const RANGE_END = `[\\uFFFC\\d]|${MONTH}`;
+const RANGE_DASH_REGEX = new RegExp(
+  `(?<=(?:${RANGE_END})\\s*)–(?=\\s*(?:${RANGE_END}|present\\b))`,
+  "gu"
+);
+const EM_OR_SPACED_EN_DASH_REGEX = /[—―]|(?<=\s)–|–(?=\s)/u;
+// Needs text (or the single space of a separator like " - ") before it on the same line,
+// which leaves markdown list markers alone.
+const SPACED_HYPHEN_REGEX = /(?<=^[ \t]|[^\s][ \t]+)-{1,2}(?=\s|$)/u;
+const CSS_MATH_REGEX = /\b(?:calc|clamp|max|min)\(/u;
+const DASH_REGEX = /[—―–-]/gu;
+const WRITTEN_DASH_REGEX = /[—―–-]|&(?:[mn]dash|#821[12]|#x201[34]);|\\u201[345]/giu;
+// A string that is only a dash marks an empty value.
+const EMPTY_VALUE_REGEX = /^[—–-]$/u;
+const ENTITIES = [
+  [/&(?:mdash|#8212|#x2014);/giu, "—"],
+  [/&(?:ndash|#8211|#x2013);/giu, "–"],
+  [/&(?:nbsp|#160|#xa0);|[\u00A0\u2009\u202F]/giu, " "],
+];
+
+const decodeDashEntities = (text) => {
+  let result = text;
+  for (const [entity, character] of ENTITIES) {
+    result = result.replace(entity, character);
+  }
+  return result;
+};
 
 const problems = [];
 const fail = (where, message) => problems.push(`${where}: ${message}`);
@@ -193,6 +240,197 @@ const checkNoPersonalEmails = () => {
   }
 };
 
+/** Where the first prose dash sits in a line of rendered text, or -1. */
+const proseDashIndex = (line, isJsx) => {
+  // Markup pads a lone placeholder with spaces; a " - " string is a separator.
+  if (EMPTY_VALUE_REGEX.test(isJsx ? line.trim() : line)) {
+    return -1;
+  }
+  const text = line.replace(RANGE_DASH_REGEX, "~");
+  const dash = EM_OR_SPACED_EN_DASH_REGEX.exec(text);
+  if (dash) {
+    return dash.index;
+  }
+  return CSS_MATH_REGEX.test(text) ? -1 : (SPACED_HYPHEN_REGEX.exec(text)?.index ?? -1);
+};
+
+/** JSX text as React renders it: indentation and line breaks between tags disappear. */
+const renderedJsxText = (raw) => {
+  const lines = raw.split(/\r?\n/u);
+  return lines
+    .map((line, index) => {
+      const start = index === 0 ? line : line.trimStart();
+      return index === lines.length - 1 ? start : start.trimEnd();
+    })
+    .filter(Boolean)
+    .join(" ");
+};
+
+// A part is a piece of rendered text and, if it was written out, the node it came from.
+const part = (text, node) => ({ node, text: decodeDashEntities(text) });
+
+// Text that isn't prose can still carry prose attributes, such as aria-label.
+const queueAttributes = (node, queue) => {
+  if (ts.isJsxAttributes(node)) {
+    queue.push(node);
+    return;
+  }
+  ts.forEachChild(node, (child) => queueAttributes(child, queue));
+};
+
+const isElement = (node) => ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node);
+
+const writtenText = (node) => {
+  if (ts.isJsxText(node)) {
+    return renderedJsxText(node.text);
+  }
+  const { expression } = node;
+  return expression && ts.isStringLiteralLike(expression) ? expression.text : null;
+};
+
+// An element holding only an unpadded dash, such as <span>—</span>.
+const isDashField = (node) =>
+  ts.isJsxElement(node) &&
+  node.children.length === 1 &&
+  (ts.isJsxText(node.children[0]) || ts.isJsxExpression(node.children[0])) &&
+  EMPTY_VALUE_REGEX.test(decodeDashEntities(writtenText(node.children[0]) ?? ""));
+
+// Among elements with nothing rendered between them, not even a space, a dash field stands
+// alone, as in a grid. `null` marks the break on either side of it.
+const splitFields = (children) => {
+  const onlyElements = children.every(
+    (child) => isElement(child) || (ts.isJsxText(child) && renderedJsxText(child.text) === "")
+  );
+  return onlyElements
+    ? children.flatMap((child) => (isDashField(child) ? [null, child, null] : [child]))
+    : [...children];
+};
+
+/** Line numbers in a TypeScript source where site prose uses a dash. */
+export const findProseDashes = (file, source) => {
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+  const lines = new Set();
+
+  const report = (written, index) => {
+    const { node, text } = written;
+    const start = ts.isJsxText(node) ? node.pos : node.getStart(tree);
+    const nth = text.slice(0, index).match(DASH_REGEX)?.length ?? 0;
+    const match = [...source.slice(start, node.end).matchAll(WRITTEN_DASH_REGEX)][nth];
+    lines.add(tree.getLineAndCharacterOfPosition(start + (match?.index ?? 0)).line + 1);
+  };
+
+  // Checks each block of text, then points at the part holding the dash.
+  const check = (parts, isJsx) => {
+    let offset = 0;
+    const joined = parts.map((item) => item.text).join("");
+    for (const block of joined.split(BREAK)) {
+      const found = proseDashIndex(block, isJsx);
+      if (found !== -1) {
+        const index = offset + found;
+        let end = 0;
+        for (const item of parts) {
+          const begin = end;
+          end += item.text.length;
+          if (index < end) {
+            if (item.node) {
+              report(item, index - begin);
+            }
+            break;
+          }
+        }
+      }
+      offset += block.length + 1;
+    }
+  };
+
+  // Fills `parts` with a JSX tree's text and `queue` with the code inside it.
+  const render = (node, parts, queue) => {
+    if (node === null) {
+      parts.push({ text: BREAK });
+    } else if (ts.isJsxText(node)) {
+      parts.push(part(renderedJsxText(node.text), node));
+    } else if (ts.isJsxExpression(node)) {
+      // `{/* comment */}` renders nothing.
+      if (!node.expression) {
+        return;
+      }
+      if (ts.isStringLiteralLike(node.expression)) {
+        parts.push(part(node.expression.text, node.expression));
+      } else {
+        parts.push({ text: VALUE });
+        queue.push(node.expression);
+      }
+    } else if (ts.isJsxFragment(node)) {
+      for (const child of splitFields(node.children)) {
+        render(child, parts, queue);
+      }
+    } else {
+      const opening = ts.isJsxElement(node) ? node.openingElement : node;
+      const tag = opening.tagName.getText(tree);
+      const edge = BLOCK_TAGS.has(tag) ? [{ text: BREAK }] : [];
+      parts.push(...edge);
+      if (NOT_PROSE_TAGS.has(tag)) {
+        parts.push({ text: OMITTED });
+        queueAttributes(node, queue);
+      } else {
+        queue.push(opening.attributes);
+        if (ts.isJsxElement(node)) {
+          for (const child of splitFields(node.children)) {
+            render(child, parts, queue);
+          }
+        } else if (edge.length === 0) {
+          parts.push({ text: VALUE });
+        }
+      }
+      parts.push(...edge);
+    }
+  };
+
+  const visit = (node) => {
+    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) {
+      const parts = [];
+      const queue = [];
+      render(node, parts, queue);
+      check(parts, true);
+      for (const nested of queue) {
+        visit(nested);
+      }
+      return;
+    }
+    if (ts.isTemplateExpression(node)) {
+      const parts = [part(node.head.text, node.head)];
+      for (const span of node.templateSpans) {
+        parts.push({ text: VALUE }, part(span.literal.text, span.literal));
+        visit(span.expression);
+      }
+      check(parts, false);
+      return;
+    }
+    if (ts.isStringLiteralLike(node)) {
+      check([part(node.text, node)], false);
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+
+  visit(tree);
+  return [...lines].toSorted((a, b) => a - b);
+};
+
+const checkSiteCopy = () => {
+  const files = trackedFiles().filter(
+    (file) =>
+      /^(?:apps|packages)\/.+\.tsx?$/u.test(file) &&
+      !/\.(?:test\.tsx?|d\.ts)$/u.test(file) &&
+      exists(file)
+  );
+  for (const file of files) {
+    for (const line of findProseDashes(file, read(file))) {
+      fail(`${file}:${line}`, "dash in site prose; split the sentence or use a comma (DESIGN.md)");
+    }
+  }
+};
+
 const checkEnvSchema = () => {
   const file = "apps/app/.env.schema";
   for (const [index, line] of read(file).split("\n").entries()) {
@@ -221,6 +459,7 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   checkActionPins();
   checkSkills();
   checkNoPersonalEmails();
+  checkSiteCopy();
   checkEnvSchema();
   checkPackageManager();
   if (problems.length > 0) {
