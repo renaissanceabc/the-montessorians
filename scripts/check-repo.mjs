@@ -197,6 +197,13 @@ const checkEnvSchema = () => {
   const file = "apps/app/.env.schema";
   for (const [index, line] of read(file).split("\n").entries()) {
     const value = SCHEMA_ITEM_REGEX.exec(line)?.groups?.value.trim();
+    // Only these two fixed public OTLP settings may be literals.
+    if (
+      line === "OTEL_EXPORTER_OTLP_ENDPOINT=https://api.axiom.co" ||
+      line === "OTEL_SERVICE_NAME=montessorians-app"
+    ) {
+      continue;
+    }
     if (value && !SCHEMA_REFERENCE_REGEX.test(value)) {
       fail(`${file}:${index + 1}`, "the schema holds names and rules only, never a value");
     }

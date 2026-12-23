@@ -14,6 +14,7 @@ export const initializeSentry = (): ReturnType<typeof init> =>
     debug: false,
 
     dsn: keys().NEXT_PUBLIC_SENTRY_DSN,
+    enableLogs: false,
 
     // You can remove this option if you're not planning to use the Sentry Session Replay feature:
     integrations: [
@@ -31,12 +32,4 @@ export const initializeSentry = (): ReturnType<typeof init> =>
      * in development and sample at a lower rate in production
      */
     replaysSessionSampleRate: 0.1,
-
-    // Adjust this value in production, or use tracesSampler for greater control
-    tracesSampleRate: 1,
   });
-
-export {
-  captureRouterTransitionStart as onRouterTransitionStart,
-  captureRequestError as onRequestError,
-} from "@sentry/nextjs";

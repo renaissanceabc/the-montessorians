@@ -4,7 +4,7 @@
  * https://docs.sentry.io/platforms/javascript/guides/nextjs/
  */
 
-import { consoleLoggingIntegration, init } from "@sentry/nextjs";
+import { init } from "@sentry/nextjs";
 
 import { keys } from "./keys";
 
@@ -15,15 +15,5 @@ export const initializeSentry = (): ReturnType<typeof init> =>
 
     dsn: keys().NEXT_PUBLIC_SENTRY_DSN,
 
-    // Enable logging
-    enableLogs: true,
-
-    // Integrations for console logging
-    integrations: [
-      // Send console.log, console.error, and console.warn calls as logs to Sentry
-      consoleLoggingIntegration({ levels: ["log", "error", "warn"] }),
-    ],
-
-    // Adjust this value in production, or use tracesSampler for greater control
-    tracesSampleRate: 1,
+    enableLogs: false,
   });

@@ -1,3 +1,4 @@
+import { withRouteSpan } from "@montessorians/observability/route";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
@@ -58,7 +59,7 @@ const handle = (request: Request, queries: string | null, jsonpCallback: string 
   return respond(outcome.results, jsonpCallback);
 };
 
-export const GET = (request: NextRequest) => {
+const getHandler = (request: NextRequest) => {
   const { searchParams } = request.nextUrl;
   return handle(request, searchParams.get("queries"), searchParams.get("callback"));
 };
@@ -66,7 +67,7 @@ export const GET = (request: NextRequest) => {
 /** Bodies larger than this can't hold a valid batch (the queries cap plus form encoding). */
 const MAX_BODY_BYTES = MAX_QUERIES_PAYLOAD * 3;
 
-export const POST = async (request: Request) => {
+const postHandler = async (request: Request) => {
   if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
     return NextResponse.json(
       { error: "Request body is too large" },
@@ -84,7 +85,7 @@ export const POST = async (request: Request) => {
   return handle(request, queries instanceof Blob ? null : (queries ?? null), null);
 };
 
-export const OPTIONS = () =>
+const optionsHandler = () =>
   new Response(null, {
     headers: {
       ...CORS,
@@ -92,3 +93,9 @@ export const OPTIONS = () =>
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     },
   });
+
+export const GET = withRouteSpan("GET /api/reconcile", getHandler);
+
+export const POST = withRouteSpan("POST /api/reconcile", postHandler);
+
+export const OPTIONS = withRouteSpan("OPTIONS /api/reconcile", optionsHandler);
