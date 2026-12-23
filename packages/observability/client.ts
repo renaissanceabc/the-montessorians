@@ -7,9 +7,11 @@
 import { init, replayIntegration } from "@sentry/nextjs";
 
 import { keys } from "./keys";
+import { errorEvent } from "./sentry-event";
 
 export const initializeSentry = (): ReturnType<typeof init> =>
   init({
+    beforeSend: (event) => errorEvent(event),
     // Setting this option to true will print useful information to the console while you're setting up Sentry.
     debug: false,
 

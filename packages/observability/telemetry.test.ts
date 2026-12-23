@@ -12,6 +12,9 @@ it("exports only correlated route results, even when instrumentation records sen
   const traces = new InMemorySpanExporter();
   const logs = new InMemoryLogRecordExporter();
   registerTelemetry(traces, logs);
+  const first = globalThis.montessoriansTelemetry;
+  registerTelemetry(new InMemorySpanExporter(), new InMemoryLogRecordExporter());
+  expect(globalThis.montessoriansTelemetry).toBe(first);
   const sensitive = "private-fixture";
   const handler = withRouteSpan("POST /api/submit", () => {
     const span = trace.getActiveSpan();

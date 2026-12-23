@@ -55,6 +55,9 @@ export const registerTelemetry = (
   traces: SpanExporter = new OTLPTraceExporter(),
   logs: LogRecordExporter = new OTLPLogExporter()
 ) => {
+  if (globalThis.montessoriansTelemetry) {
+    return;
+  }
   const spans = new RouteProcessor(traces);
   registerOTel({
     instrumentations: [],
