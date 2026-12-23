@@ -293,13 +293,13 @@ const isDashField = (node) =>
   ts.isJsxElement(node) &&
   node.children.length === 1 &&
   (ts.isJsxText(node.children[0]) || ts.isJsxExpression(node.children[0])) &&
-  EMPTY_VALUE_REGEX.test(writtenText(node.children[0]) ?? "");
+  EMPTY_VALUE_REGEX.test(decodeDashEntities(writtenText(node.children[0]) ?? ""));
 
-// Among elements with no text between them, a dash field stands alone, as in a grid.
-// `null` marks the break on either side of it.
+// Among elements with nothing rendered between them, not even a space, a dash field stands
+// alone, as in a grid. `null` marks the break on either side of it.
 const splitFields = (children) => {
   const onlyElements = children.every(
-    (child) => isElement(child) || (ts.isJsxText(child) && child.text.trim() === "")
+    (child) => isElement(child) || (ts.isJsxText(child) && renderedJsxText(child.text) === "")
   );
   return onlyElements
     ? children.flatMap((child) => (isDashField(child) ? [null, child, null] : [child]))
