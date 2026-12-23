@@ -27,6 +27,8 @@ const flagged = [
   ["attribute inside code", '<code><a title="Alumni — more">x</a></code>'],
   ["hyphen in a conditional fragment", "<p>{name}{role && <> - {role}</>}</p>"],
   ["hyphen after a nonbreaking space", "<p>Alumni\u00A0- read more</p>"],
+  ["separator element", "<p><strong>Alumni</strong><span> — </span><a>Learn more</a></p>"],
+  ["hyphen element", "<p><strong>Alumni</strong><span> - </span><a>Learn more</a></p>"],
   ["dash outside the quotation", "<div><blockquote>“Yes.”</blockquote><p>So — no</p></div>"],
 ];
 
@@ -38,6 +40,7 @@ const allowed = [
   ["month range", "<p>March 2020 – June 2024</p>"],
   ["short month range", "<p>Jun – Aug 2024</p>"],
   ["adjacent fields", "<div><span>Born</span><span>—</span></div>"],
+  ["spaced fields", '<div className="grid"><span>Born</span> <span>—</span></div>'],
   ["empty cell", "<td>\n  —\n</td>"],
   ["compound word", "<p>A well-known, child-led school</p>"],
   ["sort label", 'const a = { label: "A–Z" };'],

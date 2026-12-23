@@ -280,14 +280,30 @@ const queueAttributes = (node, queue) => {
 
 const isElement = (node) => ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node);
 
-// Elements written back to back are separate fields, as in a grid, so `null` marks a break.
+const writtenText = (node) => {
+  if (ts.isJsxText(node)) {
+    return renderedJsxText(node.text);
+  }
+  const { expression } = node;
+  return expression && ts.isStringLiteralLike(expression) ? expression.text : null;
+};
+
+// An element holding only an unpadded dash, such as <span>—</span>.
+const isDashField = (node) =>
+  ts.isJsxElement(node) &&
+  node.children.length === 1 &&
+  (ts.isJsxText(node.children[0]) || ts.isJsxExpression(node.children[0])) &&
+  EMPTY_VALUE_REGEX.test(writtenText(node.children[0]) ?? "");
+
+// Among elements with no text between them, a dash field stands alone, as in a grid.
+// `null` marks the break on either side of it.
 const splitFields = (children) => {
-  const shown = children.filter(
-    (child) => !ts.isJsxText(child) || renderedJsxText(child.text) !== ""
+  const onlyElements = children.every(
+    (child) => isElement(child) || (ts.isJsxText(child) && child.text.trim() === "")
   );
-  return shown.flatMap((child, index) =>
-    index > 0 && isElement(child) && isElement(shown[index - 1]) ? [null, child] : [child]
-  );
+  return onlyElements
+    ? children.flatMap((child) => (isDashField(child) ? [null, child, null] : [child]))
+    : [...children];
 };
 
 /** Line numbers in a TypeScript source where site prose uses a dash. */
