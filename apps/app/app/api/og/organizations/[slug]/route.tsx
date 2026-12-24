@@ -38,7 +38,8 @@ export const GET = async (_request: Request, { params }: { params: Promise<{ slu
     return await textCardResponse({ ...card, logoPath: org.logoUrl });
   } catch (error) {
     // A logo Satori can't draw shouldn't cost the organization its card.
-    log.error("OG image: organization logo failed", { error: parseError(error), slug });
+    parseError(error);
+    log.error("OG image: organization logo failed");
     return textCardResponse(card);
   }
 };

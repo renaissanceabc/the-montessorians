@@ -54,11 +54,16 @@ const Footer = () => (
 
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 sm:gap-x-12 lg:gap-x-16">
           {GROUPS.map((group) => (
-            <nav aria-label={group.title} className="flex flex-col gap-3" key={group.title}>
+            <nav
+              aria-label={group.title}
+              className="flex flex-col gap-3 max-sm:gap-0"
+              key={group.title}
+            >
               <span className="type-eyebrow text-white/70">{group.title}</span>
               {group.links.map((link) => (
                 <Link
-                  className="w-fit text-sm text-white/75 transition-colors hover:text-white hover:underline"
+                  // 44px rows on phones, so each link is a full tap target.
+                  className="w-fit text-sm text-white/75 transition-colors hover:text-white hover:underline max-sm:py-3"
                   href={link.href}
                   key={link.href}
                   {...(isExternal(link.href) ? { rel: "noopener", target: "_blank" } : {})}

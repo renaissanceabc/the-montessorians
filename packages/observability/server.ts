@@ -1,29 +1,16 @@
-/*
- * This file configures the initialization of Sentry on the server.
- * The config you add here will be used whenever the server handles a request.
- * https://docs.sentry.io/platforms/javascript/guides/nextjs/
- */
-
-import { consoleLoggingIntegration, init } from "@sentry/nextjs";
+import { isSpanContextValid, trace } from "@opentelemetry/api";
+import { init } from "@sentry/nextjs";
 
 import { keys } from "./keys";
+import { errorEvent } from "./sentry-event";
 
-export const initializeSentry = (): ReturnType<typeof init> =>
+export const initializeSentry = (axiom: boolean): ReturnType<typeof init> =>
   init({
-    // Setting this option to true will print useful information to the console while you're setting up Sentry.
-    debug: false,
-
+    beforeSend(event) {
+      const active = trace.getActiveSpan()?.spanContext();
+      return errorEvent(event, active && isSpanContextValid(active) ? active.traceId : undefined);
+    },
     dsn: keys().NEXT_PUBLIC_SENTRY_DSN,
-
-    // Enable logging
-    enableLogs: true,
-
-    // Integrations for console logging
-    integrations: [
-      // Send console.log, console.error, and console.warn calls as logs to Sentry
-      consoleLoggingIntegration({ levels: ["log", "error", "warn"] }),
-    ],
-
-    // Adjust this value in production, or use tracesSampler for greater control
-    tracesSampleRate: 1,
+    enableLogs: false,
+    skipOpenTelemetrySetup: axiom,
   });

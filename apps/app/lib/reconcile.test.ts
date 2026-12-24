@@ -4,6 +4,7 @@ import { describe, test } from "node:test";
 import {
   getCandidates,
   manifest,
+  nameScore,
   MAX_LIMIT,
   MAX_QUERIES,
   MAX_QUERY_LENGTH,
@@ -82,6 +83,14 @@ describe("reconciliation service", () => {
     assert.equal(top.id, "tm0000002");
     const [ami] = reconcile({ query: "AMI" }, candidates).result;
     assert.equal(ami.id, "tm0000004");
+  });
+
+  test("names that differ only in a vowel sign or kana mark don't match", () => {
+    assert.ok(nameScore("राम", "रीमा") < 100);
+    assert.ok(nameScore("देवी श्रीधर", "देव श्रीधर") < 100);
+    assert.ok(nameScore("ばば", "ぱぱ") < 100);
+    assert.equal(nameScore("रीमा", "रीमा"), 100);
+    assert.equal(nameScore("José", "Jose"), 100);
   });
 
   test("does not auto-match when two candidates tie", () => {

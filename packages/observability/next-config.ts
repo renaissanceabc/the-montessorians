@@ -1,4 +1,3 @@
-import { withLogtail } from "@logtail/next";
 import { withSentryConfig } from "@sentry/nextjs";
 
 import { keys } from "./keys";
@@ -46,11 +45,5 @@ export const withSentry = <Config extends object>(sourceConfig: Config) => {
   return withSentryConfig(configWithTranspile, sentryConfig);
 };
 
-/** Better Stack (Logtail) only when its key is set — e.g. not on local dev. */
-export const loggingEnabled = Boolean(keys().BETTERSTACK_API_KEY);
-
 /** Sentry only when a DSN is set. */
 export const sentryEnabled = Boolean(keys().NEXT_PUBLIC_SENTRY_DSN);
-
-export const withLogging = <Config extends object>(config: Config): Config =>
-  loggingEnabled ? withLogtail(config) : { ...config };

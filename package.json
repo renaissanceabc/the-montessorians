@@ -1,6 +1,6 @@
 {
   "name": "the-montessorians",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "The largest open source dataset of Montessori alumni, and the website that renders it",
   "homepage": "https://github.com/renaissanceabc/the-montessorians#readme",
   "bugs": {
@@ -19,7 +19,14 @@
     "catalog": {
       "@commitlint/cli": "^21.0.2",
       "@commitlint/config-conventional": "^21.0.2",
-      "@logtail/next": "^0.3.0",
+      "@opentelemetry/api": "1.9.1",
+      "@opentelemetry/api-logs": "0.214.0",
+      "@opentelemetry/sdk-logs": "0.214.0",
+      "@opentelemetry/exporter-logs-otlp-http": "0.214.0",
+      "@opentelemetry/exporter-trace-otlp-http": "0.214.0",
+      "@opentelemetry/resources": "2.6.1",
+      "@opentelemetry/sdk-trace-base": "2.6.1",
+      "@vercel/otel": "2.3.0",
       "@next/bundle-analyzer": "16.1.1",
       "@sentry/nextjs": "^10.32.1",
       "@tailwindcss/postcss": "^4",
@@ -29,7 +36,6 @@
       "@types/node": "^25.0.6",
       "@types/react": "^19.2.14",
       "@types/react-dom": "^19.2.3",
-      "@vercel/analytics": "^1.6.1",
       "ajv": "^8.17.1",
       "ajv-formats": "^3.0.1",
       "all-contributors-cli": "^6.26.1",
@@ -37,7 +43,7 @@
       "date-fns": "^4.1.0",
       "import-in-the-middle": "2.0.1",
       "js-yaml": "^4.1.1",
-      "lucide-react": "^0.562.0",
+      "lucide-react": "^1.89.0",
       "next": "^16.1.1",
       "nuqs": "^2.8.6",
       "portless": "^0.10.2",
@@ -79,6 +85,7 @@
     "test": "turbo test",
     "typecheck": "turbo typecheck",
     "check": "ultracite check",
+    "check:repo": "node --test scripts/check-repo.test.mjs && node scripts/check-repo.mjs",
     "fix": "ultracite fix"
   },
   "devDependencies": {
@@ -109,5 +116,5 @@
   "engines": {
     "node": ">=22"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.5.0"
 }

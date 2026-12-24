@@ -1,7 +1,7 @@
 // Shared content types for the file-based (build-time) data layer.
 // These replace the tRPC/DB-inferred shapes that used to live in trpc/types.ts.
 
-export const EDUCATION_TYPES = ["montessori", "homeschool", "other"] as const;
+export const EDUCATION_TYPES = ["montessori"] as const;
 export const LINK_TYPES = [
   "wikipedia",
   "website",

@@ -6,7 +6,9 @@ import { getAllProfiles } from "@/lib/content/profiles";
 import { siteUrl } from "@/lib/utils";
 
 const COMBINING_MARKS_REGEX = /[̀-ͯ]/gu;
-const NON_ALPHANUMERIC_REGEX = /[^a-z0-9 ]/gu;
+// Letters, their combining marks, and digits in any script, so "馬友友" still matches itself
+// and "रीमा" doesn't match "राम". Latin accents are already stripped above.
+const NON_ALPHANUMERIC_REGEX = /[^\p{L}\p{M}\p{N} ]/gu;
 const WHITESPACE_REGEX = /\s+/gu;
 const FIRST_COMMA_REGEX = /,(?<rest>.+)/u;
 const FROM_COMMA_REGEX = /,.*$/u;
@@ -83,7 +85,9 @@ const normalize = (s: string) =>
 /** "Lillard, Angeline Stoll" → "Angeline Stoll Lillard" */
 const uninvert = (s: string) => {
   const [last, rest] = s.split(FIRST_COMMA_REGEX);
-  return rest ? `${rest.replace(FROM_COMMA_REGEX, "")} ${last}` : s;
+  const first = rest?.replace(FROM_COMMA_REGEX, "") ?? "";
+  // Only a real "Last, First" flips: both halves have a letter or digit.
+  return normalize(first) && normalize(last) ? `${first} ${last}` : s;
 };
 
 const levenshteinRatio = (a: string, b: string): number => {

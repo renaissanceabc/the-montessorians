@@ -31,6 +31,7 @@ import {
 import { toProfileSummary } from "@/lib/content/profiles";
 import type { OrganizationRef, OrganizationType } from "@/lib/content/types";
 import { dublinCoreMeta } from "@/lib/dublin-core";
+import { jsonLdHtml } from "@/lib/json-ld";
 import { createMetadata } from "@/lib/metadata";
 import { githubIssueUrl } from "@/lib/url";
 import { prettyUrl, siteUrl, toTitleCase } from "@/lib/utils";
@@ -321,7 +322,7 @@ const OrganizationPage = async ({ params }: { params: Promise<{ slug: string }> 
       <script
         // oxlint-disable-next-line react/no-danger -- JSON-LD payload, with `<` escaped to prevent breaking out of the script tag
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(organizationJsonLd(org)).replaceAll("<", "\\u003c"),
+          __html: jsonLdHtml(organizationJsonLd(org)),
         }}
         type="application/ld+json"
       />

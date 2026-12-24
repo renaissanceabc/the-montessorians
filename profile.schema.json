@@ -199,7 +199,8 @@
           },
           "url": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "pattern": "^https?://"
           },
           "authors": {
             "type": "array",
@@ -247,7 +248,8 @@
           },
           "url": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "pattern": "^https?://"
           },
           "note": {
             "type": "string"
@@ -310,7 +312,8 @@
           },
           "url": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "pattern": "^https?://"
           }
         },
         "additionalProperties": false
@@ -330,6 +333,7 @@
           "url": {
             "type": "string",
             "format": "uri",
+            "pattern": "^https?://",
             "description": "The URL of the link"
           },
           "type": {
@@ -380,7 +384,8 @@
           },
           "source": {
             "type": "string",
-            "format": "uri"
+            "format": "uri",
+            "pattern": "^https?://"
           },
           "note": {
             "type": "string"

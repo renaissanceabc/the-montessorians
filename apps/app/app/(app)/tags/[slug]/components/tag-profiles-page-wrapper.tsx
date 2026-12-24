@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { Container } from "@/components/container";
@@ -36,15 +36,26 @@ const SORT_OPTIONS = [
 
 type SortValue = (typeof SORT_OPTIONS)[number]["value"];
 
-export const TagProfilesPageWrapper = ({
-  tag,
-  profiles,
-}: {
+interface TagProfilesPageWrapperProps {
   tag: Tag;
   profiles: ProfileSummary[];
-}) => {
+}
+
+/** The URL's sort, or none while the page is still static HTML. */
+interface InitialParams {
+  get: (key: string) => string | null;
+  /** False for the static fallback, which must not rewrite a URL it hasn't read. */
+  sync: boolean;
+}
+
+const NO_PARAMS: InitialParams = { get: () => null, sync: false };
+
+const TagProfilesPageView = ({
+  tag,
+  profiles,
+  searchParams,
+}: TagProfilesPageWrapperProps & { searchParams: InitialParams }) => {
   const router = useRouter();
-  const searchParams = useSearchParams();
 
   // SAFETY: DEFAULT_PROFILES_FILTERS always sets orderBy and sortBy. An unrecognized URL
   // value matches no SORT_OPTIONS entry and the list falls back to its default order.
@@ -70,6 +81,9 @@ export const TagProfilesPageWrapper = ({
   };
 
   useEffect(() => {
+    if (!searchParams.sync) {
+      return;
+    }
     const params = new URLSearchParams();
     if (orderBy !== DEFAULT_PROFILES_FILTERS.orderBy) {
       params.set("orderBy", orderBy);
@@ -79,7 +93,7 @@ export const TagProfilesPageWrapper = ({
     }
     const qs = params.toString();
     router.replace(qs ? `?${qs}` : "?", { scroll: false });
-  }, [orderBy, sortBy, router]);
+  }, [searchParams.sync, orderBy, sortBy, router]);
 
   const filtered = useMemo(
     () => filterAndSortProfiles(profiles, { orderBy, sortBy }),
@@ -124,3 +138,23 @@ export const TagProfilesPageWrapper = ({
     </Container>
   );
 };
+
+const TagProfilesPageWithUrl = (props: TagProfilesPageWrapperProps) => {
+  const searchParams = useSearchParams();
+  return (
+    <TagProfilesPageView
+      {...props}
+      searchParams={{ get: (key) => searchParams.get(key), sync: true }}
+    />
+  );
+};
+
+/**
+ * Reading the URL makes Next render this part in the browser only. The fallback is the
+ * default sort, so the static HTML has content before JavaScript loads.
+ */
+export const TagProfilesPageWrapper = (props: TagProfilesPageWrapperProps) => (
+  <Suspense fallback={<TagProfilesPageView {...props} searchParams={NO_PARAMS} />}>
+    <TagProfilesPageWithUrl {...props} />
+  </Suspense>
+);

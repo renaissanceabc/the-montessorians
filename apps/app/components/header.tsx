@@ -46,7 +46,8 @@ const Header = () => {
           <nav aria-label="Main" className="flex h-5 shrink-0 items-center gap-3 sm:gap-4 lg:gap-6">
             {links.map((link) => (
               <Link
-                className="flex flex-row items-center gap-2 text-sm font-semibold transition-colors hover:underline sm:text-base"
+                // The text is 20px tall; the pseudo-element makes a 44px tap target without moving anything.
+                className="relative flex flex-row items-center gap-2 text-sm font-semibold transition-colors after:absolute after:-inset-x-1.5 after:-inset-y-3 hover:underline sm:text-base"
                 href={link.href}
                 key={link.label}
               >

@@ -1,7 +1,12 @@
 import { dump, load } from "js-yaml";
 import { z } from "zod";
 
-import { CONTRIBUTOR_ROLES, LINK_TYPES, SOURCE_TYPES } from "@/lib/content/types";
+import {
+  CONTRIBUTION_TYPES,
+  CONTRIBUTOR_ROLES,
+  LINK_TYPES,
+  SOURCE_TYPES,
+} from "@/lib/content/types";
 import { githubIssueUrl } from "@/lib/url";
 import { toTitleCase } from "@/lib/utils";
 
@@ -9,6 +14,12 @@ const COMBINING_MARKS_REGEX = /[̀-ͯ]/gu;
 const NON_ALPHANUMERIC_RUN_REGEX = /[^a-z0-9]+/gu;
 const EDGE_HYPHENS_REGEX = /^-|-$/gu;
 const EMPTY_STRING_KEY_REGEX = /^(?<key>\w+): ''$/gmu;
+const BACKTICK_RUN_REGEX = /`+/gu;
+// A letter from a script other than Latin, which slugify drops.
+const NON_LATIN_LETTER_REGEX = /(?!\p{Script=Latin})\p{L}/u;
+const HTTP_URL_REGEX = /^https?:\/\//iu;
+// Line breaks in every form CommonMark and YAML recognize.
+const LINE_BREAKS_REGEX = /[\n\v\f\r\u0085\u2028\u2029]+/gu;
 
 // A "suggest a Montessorian" submission. Shared by the contribute form (client)
 // and /api/submit (server), and mirrors profile.schema.json — minus `id`, which
@@ -20,14 +31,28 @@ const optionalText = (max?: number) =>
     .optional()
     .transform((t) => (t === "" ? undefined : t));
 
-const url = z.string().trim().url("Enter a full link, starting with https://");
+const URL_MESSAGE = "Enter a full link, starting with https://";
+// The schemas' url pattern is `^https?://`, so an uppercase scheme ("HTTPS://") is lowercased here.
+const url = z
+  .string()
+  .trim()
+  .url(URL_MESSAGE)
+  .regex(HTTP_URL_REGEX, URL_MESSAGE)
+  .transform((link) => link.replace(HTTP_URL_REGEX, (scheme) => scheme.toLowerCase()));
 
-const organizationRef = z.object({
-  name: z.string().trim().min(2),
+const schoolRef = z.object({
+  // A new organization's name is written outside the YAML block, in a comment and in
+  // the issue's Markdown, so it has to stay on one line.
+  name: z
+    .string()
+    .transform((name) => name.replaceAll(LINE_BREAKS_REGEX, " "))
+    .pipe(z.string().trim().min(2)),
   /** Existing organization slug; omitted for a new organization */
   organization: z.string().optional(),
-  role: optionalText(120),
 });
+
+// Only affiliations have a role: profile.schema.json's schools entries don't.
+const affiliationRef = schoolRef.extend({ role: optionalText(120) });
 
 interface CrossFieldInput {
   kinds?: string[];
@@ -58,10 +83,15 @@ export const crossFieldIssues = (value: CrossFieldInput) => {
 
 export const submissionSchema = z
   .object({
-    affiliations: z.array(organizationRef).optional(),
+    affiliations: z.array(affiliationRef).optional(),
     bio: optionalText(1000),
     contributions: z
-      .array(z.object({ title: z.string().trim().min(1), type: z.string().default("other") }))
+      .array(
+        z.object({
+          title: z.string().trim().min(1),
+          type: z.enum(CONTRIBUTION_TYPES).default("other"),
+        })
+      )
       .optional(),
     education_notes: optionalText(1000),
     kinds: z
@@ -74,7 +104,7 @@ export const submissionSchema = z
     notable_achievements: z.array(z.string().trim().min(1)).optional(),
     quotes: z.array(z.string().trim().min(1)).optional(),
     roles: z.array(z.enum(CONTRIBUTOR_ROLES)).optional(),
-    schools: z.array(organizationRef).optional(),
+    schools: z.array(schoolRef).optional(),
     sources: z
       .array(
         z.object({
@@ -122,10 +152,10 @@ interface OrganizationYamlRef {
   role?: string;
 }
 
-const toRefs = (refs: Submission["schools"]) =>
+const toRefs = (refs: Submission["schools"] | Submission["affiliations"]) =>
   refs?.map((r) => {
     const ref: OrganizationYamlRef = { organization: r.organization ?? slugify(r.name) };
-    if (r.role) {
+    if ("role" in r && r.role) {
       ref.role = r.role;
     }
     return ref;
@@ -261,16 +291,47 @@ export const yamlToSubmission = (text: string, knownOrganizations = new Map<stri
 export const issueTitle = (s: Pick<Submission, "kinds" | "name">) =>
   `${s.kinds.includes("contributor") ? "New contributor" : "New profile"}: ${s.name}`;
 
-export const issueBody = (s: Submission): string =>
-  [
+/** The longest run of backticks in a text (0 when there is none). */
+const longestBacktickRun = (text: string) =>
+  Math.max(0, ...(text.match(BACKTICK_RUN_REGEX) ?? []).map((run) => run.length));
+
+/**
+ * A code fence that the text can't close: CommonMark ends a fence only at a
+ * run of backticks at least as long as the one that opened it.
+ */
+export const fenceFor = (text: string) => "`".repeat(Math.max(3, longestBacktickRun(text) + 1));
+
+/** Inline code that the text can't break out of (so @mentions and Markdown stay inert). */
+const codeSpan = (text: string) => {
+  const fence = "`".repeat(longestBacktickRun(text) + 1);
+  return `${fence} ${text.replaceAll("\n", " ")} ${fence}`;
+};
+
+/**
+ * The person's name and new organizations' names that have letters slugify drops. Slugs
+ * are permanent URLs, so a maintainer picks them rather than a transliteration guess.
+ */
+export const namesNeedingSlugs = (s: Submission): string[] =>
+  [s.name, ...newOrganizations(s)].filter((name) => NON_LATIN_LETTER_REGEX.test(name));
+
+export const issueBody = (s: Submission): string => {
+  const yaml = submissionToYaml(s).trimEnd();
+  const fence = fenceFor(yaml);
+  return [
     `Submitted through the contribute form on themontessorians.xyz.`,
     "",
-    "```yaml",
-    submissionToYaml(s).trimEnd(),
-    "```",
+    `${fence}yaml`,
+    yaml,
+    fence,
     "",
     ...(newOrganizations(s).length
-      ? [`**New organizations to add:** ${newOrganizations(s).join(", ")}`, ""]
+      ? [`**New organizations to add:** ${newOrganizations(s).map(codeSpan).join(", ")}`, ""]
+      : []),
+    ...(namesNeedingSlugs(s).length
+      ? [
+          `**Pick a slug:** these names have letters outside the Latin alphabet, so the slug above is empty or partial: ${namesNeedingSlugs(s).map(codeSpan).join(", ")}`,
+          "",
+        ]
       : []),
     "**Maintainer checklist**",
     "- [ ] Not a duplicate (search the directory and `bun run validate`)",
@@ -278,6 +339,7 @@ export const issueBody = (s: Submission): string =>
     "- [ ] Assign an id with `bun run id:next`",
     "- [ ] Add a photo to `images/` with an `image_credit`, if available",
   ].join("\n");
+};
 
 /** The issue form's "They…" dropdown option for the chosen kinds. */
 const kindOption = (kinds: Submission["kinds"]): string => {

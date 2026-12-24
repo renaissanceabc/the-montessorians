@@ -147,7 +147,7 @@ const EditorialPolicy = () => (
       </section>
 
       <p className="text-muted-foreground text-sm">
-        The technical side — permanent identifiers, merges, and linked data — is in{" "}
+        Permanent identifiers, merges, and linked data are covered in{" "}
         <Link className="underline" href={`${REPO_URL}/blob/main/docs/authority.md`}>
           docs/authority.md
         </Link>

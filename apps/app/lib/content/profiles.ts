@@ -128,7 +128,8 @@ export const getAllProfiles = (kind?: ProfileKind): Profile[] =>
 export const getProfileSummaries = (kind?: ProfileKind): ProfileSummary[] =>
   kind ? SUMMARIES.filter((p) => p.kinds.includes(kind)) : SUMMARIES;
 
-const INVERSE: Record<RawRelated["relation"], RawRelated["relation"]> = {
+/** How the other person relates back: an involution (applying it twice is the identity). */
+export const RELATION_INVERSE: Record<RawRelated["relation"], RawRelated["relation"]> = {
   advisee: "advisor",
   advisor: "advisee",
   child: "parent",
@@ -178,7 +179,7 @@ export const getRelatedPeople = (profile: Profile): RelatedPerson[] => {
     }
     for (const rel of other.related) {
       if (rel.person === profile.slug) {
-        add(other, INVERSE[rel.relation], { source: rel.source });
+        add(other, RELATION_INVERSE[rel.relation], { source: rel.source });
       }
     }
     const mine = new Set(profile.contributions.map(contributionKey));

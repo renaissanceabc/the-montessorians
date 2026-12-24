@@ -5,6 +5,7 @@ import { formatCitation } from "@/lib/citation";
 import { datasetJsonLd, DOWNLOADS } from "@/lib/content/exports";
 import { getAllOrganizations } from "@/lib/content/organizations";
 import { getAllProfiles } from "@/lib/content/profiles";
+import { jsonLdHtml } from "@/lib/json-ld";
 import { createMetadata } from "@/lib/metadata";
 import { REPO_URL } from "@/lib/url";
 import { siteUrl } from "@/lib/utils";
@@ -28,7 +29,7 @@ const Data = () => {
       <script
         // oxlint-disable-next-line react/no-danger -- JSON-LD must be inline; "<" is escaped.
         dangerouslySetInnerHTML={{
-          __html: JSON.stringify(datasetJsonLd()).replaceAll("<", "\\u003c"),
+          __html: jsonLdHtml(datasetJsonLd()),
         }}
         type="application/ld+json"
       />
@@ -90,7 +91,7 @@ const Data = () => {
         <ul>
           {DOWNLOADS.map((d) => (
             <li key={d.href}>
-              <Link href={d.href}>{d.label}</Link> — {d.note}
+              <Link href={d.href}>{d.label}</Link>: {d.note}
             </li>
           ))}
         </ul>

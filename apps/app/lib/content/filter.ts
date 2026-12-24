@@ -5,6 +5,13 @@ import type { ProfileSummary } from "./types";
 // Pure, isomorphic filtering/sorting over an in-memory profile list. Shared by
 // the server content layer (getProfiles) and the client discover page.
 
+/**
+ * Order two ISO 8601 timestamps by the instant they name. `addedAt` comes from
+ * git with each committer's UTC offset, so comparing the strings misorders
+ * "2026-01-01T09:00:00+02:00" (07:00Z) after "2026-01-01T08:00:00Z".
+ */
+export const compareInstants = (a: string, b: string): number => Date.parse(a) - Date.parse(b);
+
 const splitList = (value: string | undefined) => (value ?? "").split(",").filter(Boolean);
 
 const sortProfiles = <T extends ProfileSummary>(
@@ -26,10 +33,7 @@ const sortProfiles = <T extends ProfileSummary>(
     if (sortBy === "desc" && a.pinned !== b.pinned) {
       return a.pinned ? -1 : 1;
     }
-    if (a.addedAt === b.addedAt) {
-      return a.name.localeCompare(b.name);
-    }
-    return (a.addedAt < b.addedAt ? -1 : 1) * dir;
+    return compareInstants(a.addedAt, b.addedAt) * dir || a.name.localeCompare(b.name);
   });
 };
 
