@@ -1,5 +1,17 @@
 # app
 
+## [0.6.0](https://github.com/renaissanceabc/the-montessorians/compare/v0.5.1...v0.6.0) (2026-12-25)
+
+
+### Features
+
+* send server route traces and logs to Axiom ([#102](https://github.com/renaissanceabc/the-montessorians/issues/102)) ([87e8282](https://github.com/renaissanceabc/the-montessorians/commit/87e82828ec4d41c4676b4e15e5d2496fdf06410b))
+
+
+### Bug Fixes
+
+* route telemetry to the Renaissance Axiom datasets ([#107](https://github.com/renaissanceabc/the-montessorians/issues/107)) ([3c00673](https://github.com/renaissanceabc/the-montessorians/commit/3c006732ed295910f42cead87d4c23edfeb3fd44))
+
 ## [0.5.1](https://github.com/renaissanceabc/the-montessorians/compare/v0.5.0...v0.5.1) (2026-12-21)
 
 
