@@ -102,14 +102,11 @@ const checkRoute = (route, viewport) => {
   return problems;
 };
 
-fs.mkdirSync(path.join(OUT_DIR, "desktop"), { recursive: true });
-
-fs.mkdirSync(path.join(OUT_DIR, "phone"), { recursive: true });
-
 let failures = 0;
 
 try {
   for (const viewport of VIEWPORTS) {
+    fs.mkdirSync(path.join(OUT_DIR, viewport.name), { recursive: true });
     run("set", "viewport", String(viewport.width), String(viewport.height));
 
     for (const route of routes) {

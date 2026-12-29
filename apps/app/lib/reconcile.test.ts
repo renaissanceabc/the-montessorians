@@ -7,6 +7,7 @@ import {
   nameScore,
   MAX_LIMIT,
   MAX_QUERIES,
+  MAX_QUERIES_PAYLOAD,
   MAX_QUERY_LENGTH,
   reconcile,
   reconcileBatch,
@@ -102,6 +103,18 @@ describe("reconciliation service", () => {
       result.some((r) => r.match),
       false
     );
+  });
+
+  test("limit 1 preserves ambiguity and unique matches", () => {
+    const { tied, unique } = batch({
+      tied: { limit: 1, query: "Maria Montessori" },
+      unique: { limit: 1, query: "AMI" },
+    });
+
+    assert.equal(tied.result.length, 1);
+    assert.equal(tied.result[0].match, false);
+    assert.equal(unique.result.length, 1);
+    assert.equal(unique.result[0].match, true);
   });
 
   test("filters by type", () => {
@@ -209,8 +222,15 @@ describe("reconciliation service", () => {
   });
 
   test("rejects an oversized payload before parsing it", () => {
-    const outcome = reconcileBatch(" ".repeat(70_000), candidates);
-    assert.equal(outcome.ok, false);
+    const atCap = "{}".padEnd(MAX_QUERIES_PAYLOAD);
+    assert.equal(reconcileBatch(atCap, candidates).ok, true);
+
+    for (const payload of [`${atCap} `, `${atCap}!`]) {
+      assert.deepEqual(reconcileBatch(payload, candidates), {
+        error: `queries must be at most ${MAX_QUERIES_PAYLOAD} characters`,
+        ok: false,
+      });
+    }
   });
 
   test("the dataset's own records reconcile", () => {

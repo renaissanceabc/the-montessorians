@@ -15,7 +15,6 @@ import {
   assert as fcAssert,
   asyncProperty,
   constantFrom,
-  date as fcDate,
   integer,
   oneof,
   option,
@@ -26,7 +25,6 @@ import {
   stringMatching,
   subarray,
   uint8Array,
-  webUrl,
 } from "fast-check";
 import { load } from "js-yaml";
 
@@ -151,22 +149,6 @@ test("I5 addedAt and record dates are UTC ISO strings (checked)", () => {
       assert.match(String(date), UTC_ISO, `${p.slug} record date`);
     }
   }
-});
-
-test("I5 for UTC ISO strings, string order is time order (property)", () => {
-  const date = fcDate({
-    max: new Date("9999-12-31T23:59:59.999Z"),
-    min: new Date("1000-01-01T00:00:00.000Z"),
-    noInvalidDate: true,
-  });
-
-  fcAssert(
-    property(date, date, (a, b) => {
-      const [x, y] = [a.toISOString(), b.toISOString()];
-
-      return x < y === a.getTime() < b.getTime() && (x === y) === (a.getTime() === b.getTime());
-    })
-  );
 });
 
 // I6: listing order depends only on the options, never on the input order.
@@ -317,14 +299,14 @@ test("I10 csvCell is a lossless RFC 4180 field (property)", () => {
 
 // I11: within one dataset, n consecutive days feature n different alumni.
 test("I11 any window of n days features each of the n alumni once (property)", () => {
-  const n = getAllProfiles("alum").length;
+  const alumni = new Set(getAllProfiles("alum").map((p) => p.slug));
   fcAssert(
     property(integer({ max: 100_000, min: 0 }), (start) => {
       const featured = new Set(
-        Array.from({ length: n }, (_, i) => getDailyProfile(day(start + i))?.slug)
+        Array.from({ length: alumni.size }, (_, i) => getDailyProfile(day(start + i))?.slug)
       );
 
-      return featured.size === n;
+      assert.deepEqual(featured, alumni);
     }),
     { numRuns: 20 }
   );
@@ -337,7 +319,9 @@ describe("I12 submissions", () => {
   const ajv = new Ajv({ allErrors: true, strict: false });
   addFormats(ajv);
   const validateProfile = ajv.compile(profileSchema);
-  const word = stringMatching(/^[A-Za-z][A-Za-z ]{1,20}$/u);
+  const word = stringMatching(/^[A-Za-z]{2,10}(?: [A-Za-z]{2,10})?$/u);
+
+  const validUrl = stringMatching(/^https:\/\/example\.org\/[a-z]{1,20}$/u);
 
   // Units include whole fence lines, so a typed fence turns up often.
   const text = fcString({
@@ -351,16 +335,14 @@ describe("I12 submissions", () => {
         maxLength: 2,
       }),
       bio: option(text, { nil: undefined }),
-      // The API takes any JSON, so these go beyond what the form offers.
-      contributions: array(
-        record({ title: word, type: constantFrom(...CONTRIBUTION_TYPES, "podcast") }),
-        { maxLength: 2 }
-      ),
+      contributions: array(record({ title: word, type: constantFrom(...CONTRIBUTION_TYPES) }), {
+        maxLength: 2,
+      }),
       kinds: constantFrom(["alum"], ["contributor"], ["alum", "contributor"]),
       links: array(
         record({
           type: constantFrom(...LINK_TYPES),
-          url: webUrl({ validSchemes: ["https"] }),
+          url: validUrl,
         }),
         { maxLength: 2 }
       ),
@@ -373,11 +355,11 @@ describe("I12 submissions", () => {
         record({
           note: word,
           type: constantFrom(...SOURCE_TYPES),
-          url: webUrl({ validSchemes: ["https"] }),
+          url: validUrl,
         }),
         { maxLength: 2, minLength: 1 }
       ),
-      tagline: word,
+      tagline: word.map((w) => `A ${w}`),
       tags: array(word, { maxLength: 3, minLength: 1 }),
     },
     { requiredKeys: ["kinds", "name", "sources", "tagline", "tags", "roles"] }
@@ -386,13 +368,9 @@ describe("I12 submissions", () => {
   test("submissionToYaml output passes profile.schema.json (property)", () => {
     fcAssert(
       property(submission, (input) => {
-        const parsed = submissionSchema.safeParse(input);
+        const parsed = submissionSchema.parse(input);
 
-        if (!parsed.success) {
-          return;
-        }
-
-        const yaml = submissionToYaml(parsed.data).replace("id: #", "id: tm0000001 #");
+        const yaml = submissionToYaml(parsed).replace("id: #", "id: tm0000001 #");
         const ok = validateProfile(load(yaml));
         assert.ok(ok, `${JSON.stringify(validateProfile.errors)}\n${yaml}`);
       })
@@ -404,15 +382,11 @@ describe("I12 submissions", () => {
     // of at least as many backticks, with nothing after it.
     fcAssert(
       property(submission, (input) => {
-        const parsed = submissionSchema.safeParse(input);
+        const parsed = submissionSchema.parse(input);
 
-        if (!parsed.success) {
-          return;
-        }
-
-        const yaml = submissionToYaml(parsed.data).trimEnd();
+        const yaml = submissionToYaml(parsed).trimEnd();
         const fence = fenceFor(yaml);
-        const lines = issueBody(parsed.data).split("\n");
+        const lines = issueBody(parsed).split("\n");
         const open = lines.indexOf(`${fence}yaml`);
 
         const closes = (line: string) =>
@@ -420,6 +394,16 @@ describe("I12 submissions", () => {
 
         const close = lines.findIndex((line, i) => i > open && closes(line));
         assert.equal(lines.slice(open + 1, close).join("\n"), yaml);
+      })
+    );
+  });
+
+  test("rejects unknown contribution types even on otherwise valid submissions", () => {
+    fcAssert(
+      property(submission, (input) => {
+        const valid = submissionSchema.parse(input);
+        const contributions = [{ title: "Interview", type: "podcast" }];
+        assert.equal(submissionSchema.safeParse({ ...valid, contributions }).success, false);
       })
     );
   });

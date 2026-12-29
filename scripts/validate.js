@@ -28,8 +28,7 @@ const NON_ALPHANUMERIC_REGEX = /[^\p{L}\p{M}\p{N} ]/gu;
 const ID_REGEX = /^(?:tm[0-9]{7}|tmo[0-9]{6})$/u;
 const WHITESPACE_REGEX = /\s+/gu;
 
-const __dirname = import.meta.dirname;
-const ROOT = path.join(__dirname, "..");
+const ROOT = path.join(import.meta.dirname, "..");
 const dataDir = path.join(ROOT, "data", "people");
 const orgDir = path.join(ROOT, "data", "organizations");
 const imageDir = path.join(ROOT, "images");
@@ -178,8 +177,6 @@ for (const file of yamlFiles(dataDir)) {
     continue;
   }
 
-  const errorsBefore = reports.get(label)?.length ?? 0;
-
   for (const message of schemaErrors(validateProfile, doc)) {
     report(label, message);
   }
@@ -224,7 +221,7 @@ for (const file of yamlFiles(dataDir)) {
     }
   }
 
-  if ((reports.get(label)?.length ?? 0) === errorsBefore) {
+  if (!reports.has(label)) {
     checksumCache.set(file, checksum);
   }
 }
@@ -351,11 +348,9 @@ for (const { file, doc } of profiles) {
   }
 }
 
-const profileSlugs = new Set(profiles.map((p) => p.doc?.slug));
-
 for (const { file, doc } of profiles) {
   for (const rel of doc?.related ?? []) {
-    if (!profileSlugs.has(rel.person)) {
+    if (!liveSlugs.has(rel.person)) {
       report(file, `related person "${rel.person}" does not exist`);
     }
 
@@ -416,7 +411,6 @@ for (const { file, doc } of orgs) {
 }
 
 const isOrgId = (id) => id.startsWith("tmo");
-const liveOrgSlugs = new Set(orgs.map((o) => o.doc?.slug));
 const changedIds = new Set();
 
 for (const [i, change] of (Array.isArray(changes) ? changes : []).entries()) {
@@ -429,7 +423,7 @@ for (const [i, change] of (Array.isArray(changes) ? changes : []).entries()) {
 
   // An old slug still answers at its old path (/<slug> or /organizations/<slug>)
   // and redirects, so a live record of the same kind must not use it.
-  const slugInUse = isOrgId(change.id) ? liveOrgSlugs.has(change.slug) : liveSlugs.has(change.slug);
+  const slugInUse = isOrgId(change.id) ? orgSlugs.has(change.slug) : liveSlugs.has(change.slug);
 
   if (!["merged", "withdrawn", "renamed"].includes(change.action)) {
     report(where, "action must be merged, withdrawn, or renamed");
@@ -485,25 +479,24 @@ if (process.env.BASE_REF) {
   const ref = process.env.BASE_REF;
   const git = (...args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf-8" });
 
-  // Both layouts: the base ref may predate the move to data/people and data/organizations.
-  for (const dir of ["data", "organizations", "data/people", "data/organizations"]) {
-    let listing = "";
+  // Listing paths in one tree tolerates absent historical directories, but Git
+  // must be able to resolve and read the base itself.
+  const tree = git("rev-parse", "--verify", "--end-of-options", `${ref}^{tree}`).trim();
+  const listing = git("ls-tree", "-rz", "--name-only", tree, "--", "data", "organizations");
+  const recordDirs = new Set(["data", "organizations", "data/people", "data/organizations"]);
 
-    try {
-      listing = git("ls-tree", "--name-only", `${ref}:${dir}`);
-    } catch {
+  for (const file of listing.split("\0")) {
+    if (!file.endsWith(".yaml") || !recordDirs.has(path.posix.dirname(file))) {
       continue;
     }
 
-    for (const name of listing.split("\n").filter((n) => n.endsWith(".yaml"))) {
-      const doc = load(git("show", `${ref}:${dir}/${name}`));
+    const doc = load(git("show", `${tree}:${file}`));
 
-      if (doc?.id && !liveIds.has(doc.id) && !changedIds.has(doc.id)) {
-        report(
-          `${dir}/${name}`,
-          `id ${doc.id} existed on ${ref} but was removed without a data/authority/changes.yaml entry`
-        );
-      }
+    if (doc?.id && !liveIds.has(doc.id) && !changedIds.has(doc.id)) {
+      report(
+        file,
+        `id ${doc.id} existed on ${ref} but was removed without a data/authority/changes.yaml entry`
+      );
     }
   }
 }

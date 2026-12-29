@@ -31,7 +31,6 @@ test("bare slugs are left alone, so normalizing is idempotent", () => {
   fc.assert(
     fc.property(slug, (s) => {
       assert.equal(normalizeOgSlug(s), s);
-      assert.equal(normalizeOgSlug(normalizeOgSlug(s)), normalizeOgSlug(s));
     })
   );
 });

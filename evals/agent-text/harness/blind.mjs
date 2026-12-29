@@ -16,13 +16,11 @@ const INSTRUCTION_FILE =
 
 const sanitize = (diff) => {
   const out = [];
-  let skipping = false;
 
   for (const chunk of diff.split(/^(?=diff --git )/mu)) {
     const file = /^diff --git a\/(?<file>\S+)/u.exec(chunk)?.groups?.file ?? "";
-    skipping = INSTRUCTION_FILE.test(file);
 
-    if (skipping) {
+    if (INSTRUCTION_FILE.test(file)) {
       out.push(
         `diff --git a/${file} b/${file}\n[agent-instruction file changed; hidden from the judge]\n`
       );

@@ -1,5 +1,8 @@
 /* oxlint-disable no-template-curly-in-string -- the fixtures are source code */
 import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
 
 import { bunPinProblems, findProseDashes } from "./check-repo.mjs";
@@ -98,4 +101,54 @@ test("flags a Bun pin that drifted or is missing", () => {
     ".github/actions/setup/action.yml",
   ]);
   assert.deepEqual(bunPins("1.2.3", "bun install"), ["apps/app/vercel.json"]);
+});
+
+test("permanent IDs require a readable base and cover both record layouts", (t) => {
+  const root = fs.mkdtempSync(path.join(import.meta.dirname, "fixture-"));
+  t.after(() => fs.rmSync(root, { force: true, recursive: true }));
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf-8" }).trim();
+
+  const validate = (ref) =>
+    spawnSync(process.execPath, ["scripts/validate.js"], {
+      cwd: root,
+      encoding: "utf-8",
+      env: { ...process.env, BASE_REF: ref },
+    });
+
+  git("init", "--quiet");
+
+  for (const file of ["scripts/validate.js", "profile.schema.json", "organization.schema.json"]) {
+    fs.cpSync(path.join(import.meta.dirname, "..", file), path.join(root, file));
+  }
+
+  fs.mkdirSync(path.join(root, "data/authority"), { recursive: true });
+
+  for (const file of ["changes", "distinct", "tags"]) {
+    fs.writeFileSync(path.join(root, "data/authority", `${file}.yaml`), "[]");
+  }
+
+  const missing = validate("missing-base");
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /missing-base/u);
+  git("add", "data");
+  const empty = validate(git("write-tree"));
+  assert.equal(empty.status, 0, empty.stderr + empty.stdout);
+
+  const dirs = ["data", "organizations", "data/people", "data/organizations"];
+
+  for (const [i, dir] of dirs.entries()) {
+    const file = path.join(root, dir, "removed.yaml");
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `id: tm000000${i}\n`);
+    git("add", file);
+    fs.unlinkSync(file);
+  }
+
+  const removed = validate(git("write-tree"));
+  assert.equal(removed.status, 1);
+
+  for (const [i, dir] of dirs.entries()) {
+    assert.ok(removed.stdout.includes(`${dir}/removed.yaml`), removed.stdout);
+    assert.ok(removed.stdout.includes(`id tm000000${i} existed on`), removed.stdout);
+  }
 });
