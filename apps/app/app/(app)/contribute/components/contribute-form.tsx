@@ -431,6 +431,12 @@ const YamlField = ({
   </div>
 );
 
+const focusProblem = (alert: HTMLDivElement | null) => {
+  // Keep the message clear of the sticky header as soon as it receives focus.
+  alert?.scrollIntoView({ behavior: "instant", block: "center" });
+  alert?.focus({ preventScroll: true });
+};
+
 const FormFooter = ({
   errors,
   githubUrl,
@@ -469,15 +475,19 @@ const FormFooter = ({
       </Alert>
     )}
 
-    {problem && (
+    {!submitting && problem && (
       <Alert
+        aria-describedby="submission-detail"
+        aria-labelledby="submission-title"
         className="transition-[opacity,translate] duration-[180ms] ease-[cubic-bezier(0.23,1,0.32,1)] starting:translate-y-1 starting:opacity-0 motion-reduce:starting:translate-y-0"
+        ref={focusProblem}
+        tabIndex={-1}
         variant="destructive"
       >
         <AlertCircleIcon />
-        <AlertTitle>{problem.title}</AlertTitle>
+        <AlertTitle id="submission-title">{problem.title}</AlertTitle>
         <AlertDescription>
-          <p>{problem.detail}</p>
+          <p id="submission-detail">{problem.detail}</p>
           <Button
             className="text-foreground mt-2 w-full no-underline sm:w-auto"
             nativeButton={false}
