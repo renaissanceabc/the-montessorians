@@ -75,6 +75,10 @@ export const registerTelemetry = (
   });
 
   const logger = provider.getLogger("montessorians");
+  // The log processor's forceFlush returns at once while another flush runs, so
+  // overlapping requests take turns. Otherwise a log can miss its own flush.
+  let lastFlush: Promise<unknown> = Promise.resolve();
+
   globalThis.montessoriansTelemetry = {
     emit(event, status) {
       logger.emit({
@@ -86,7 +90,12 @@ export const registerTelemetry = (
       });
     },
     async flush() {
-      await Promise.all([provider.forceFlush(), spans.forceFlush()]);
+      const flushed = lastFlush.then(() =>
+        Promise.all([provider.forceFlush(), spans.forceFlush()])
+      );
+
+      lastFlush = flushed.catch(() => null);
+      await flushed;
     },
   };
 };

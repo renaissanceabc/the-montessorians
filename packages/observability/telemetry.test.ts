@@ -8,6 +8,8 @@ import { log } from "./log";
 import { withRouteSpan } from "./route";
 import { registerTelemetry } from "./telemetry";
 
+const telemetry = () => globalThis.montessoriansTelemetry;
+
 it("exports only correlated route results, even when instrumentation records sensitive content", async () => {
   const traces = new InMemorySpanExporter();
   const logs = new InMemoryLogRecordExporter();
@@ -42,4 +44,26 @@ it("exports only correlated route results, even when instrumentation records sen
   expect(records[0]?.body).toBe("POST /api/submit");
   expect(records[0]?.spanContext?.traceId).toBe(spans[0]?.spanContext().traceId);
   expect(JSON.stringify([spans, records])).not.toContain(sensitive);
+});
+
+it("sends every log before its flush resolves when requests overlap", async () => {
+  class SlowExporter extends InMemoryLogRecordExporter {
+    override export(...[records, done]: Parameters<InMemoryLogRecordExporter["export"]>) {
+      setTimeout(() => super.export(records, done), 20);
+    }
+  }
+
+  const logs = new SlowExporter();
+  globalThis.montessoriansTelemetry = undefined;
+  registerTelemetry(new InMemorySpanExporter(), logs);
+
+  telemetry()?.emit("GET /api/reconcile", 200);
+  const first = telemetry()?.flush();
+  telemetry()?.emit("POST /api/reconcile", 201);
+  await Promise.all([first, telemetry()?.flush()]);
+
+  expect(logs.getFinishedLogRecords().map((record) => record.body)).toEqual([
+    "GET /api/reconcile",
+    "POST /api/reconcile",
+  ]);
 });
