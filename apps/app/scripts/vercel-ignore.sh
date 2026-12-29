@@ -43,5 +43,9 @@ irrelevant_only() {
 git diff --no-relative --no-ext-diff --no-renames --ignore-submodules=none --name-only -z "$base" "$head" -- |
   irrelevant_only || build "possible build inputs changed or diff unavailable"
 
+# Record dates come from Git history, even when a revert restores the YAML.
+records="$(git rev-list --max-count=1 "$base..$head" -- data/)" || build "cannot verify record history"
+[[ -z "$records" ]] || build "record history changed"
+
 echo "Skipping: only documentation or workflows changed since ${base:0:7}"
 exit 0

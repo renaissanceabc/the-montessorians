@@ -112,6 +112,21 @@ test("a missed app squash followed by docs builds with or without deployment his
   }
 });
 
+test("reverting a record before editing docs still changes its Git dates", () => {
+  const { check, commit, git, cleanup } = fixture();
+
+  try {
+    const deployed = commit("data/people/person.yaml", "original");
+    const edit = commit("data/people/person.yaml", "edited");
+    git("revert", "--no-edit", edit);
+    commit("README.md");
+    assert.equal(git("diff", "--name-only", deployed, "HEAD"), "README.md");
+    check(1, deployed);
+  } finally {
+    cleanup();
+  }
+});
+
 test("build inputs, unknown paths, moves and deletions build", () => {
   const { base, check, commit, git, cleanup } = fixture();
 
