@@ -87,7 +87,7 @@ export const OrganizationsDirectory = ({
       active="organizations"
       chips={
         // One scrolling row on phones, bleeding to the screen edges; wraps from sm.
-        <div className="flex w-full gap-1 max-sm:-mx-(--gutter) max-sm:w-[calc(100%+2*var(--gutter))] max-sm:overflow-x-auto max-sm:px-(--gutter) max-sm:[scrollbar-width:none] sm:flex-wrap max-sm:[&::-webkit-scrollbar]:hidden">
+        <div className="flex w-full gap-1 max-sm:-mx-(--gutter) max-sm:w-[calc(100%+2*var(--gutter))] max-sm:[scrollbar-width:none] max-sm:overflow-x-auto max-sm:px-(--gutter) sm:flex-wrap max-sm:[&::-webkit-scrollbar]:hidden">
           {[{ label: "All types" }, ...TYPE_FILTERS].map((t) => {
             const on = t.label === "All types" ? typeFilter === null : typeFilter === t.label;
 

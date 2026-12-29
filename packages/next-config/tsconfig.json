@@ -1,7 +1,6 @@
 {
   "extends": "@montessorians/typescript-config/nextjs.json",
   "compilerOptions": {
-    "baseUrl": ".",
     "strictNullChecks": true
   },
   "include": ["**/*.ts", "**/*.tsx"],

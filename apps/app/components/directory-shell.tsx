@@ -87,7 +87,7 @@ export const DirectoryShell = ({
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b border-black/10">
         <nav
           aria-label="Directory"
-          className="-mb-px flex gap-4 overflow-x-auto [scrollbar-width:none] sm:gap-5"
+          className="-mb-px flex [scrollbar-width:none] gap-4 overflow-x-auto sm:gap-5"
         >
           {TABS.map((tab) => (
             <Link
