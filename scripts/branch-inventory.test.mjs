@@ -105,7 +105,15 @@ test("hold locked, dirty, detached and unreadable trees without disclosing paths
 
 test("keep upstream counts separate from current remote evidence", () => {
   const raw = `feature\t${tip}\trefs/remotes/origin/feature\torigin\trefs/heads/feature\n`;
-  const [row] = branches(raw, [], [report([pr])], (cmd) => (cmd === "rev-parse" ? base : "2\t3\n"));
+
+  const [row] = branches(raw, [], [report([pr])], (cmd, flag) => {
+    if (flag === "--is-shallow-repository") {
+      return "false\n";
+    }
+
+    return cmd === "rev-parse" ? base : "2\t3\n";
+  });
+
   assert.deepEqual([row.ahead, row.behind], [2, 3]);
   assert.match(row.holds.join(","), /Stale.*Unpushed/u);
   const [missing] = branches(raw, null, null, () => null);
@@ -121,4 +129,26 @@ test("reject all arguments before running inventory commands", () => {
   assert.equal(result.status, 1);
   assert.equal(result.stdout, "");
   assert.match(result.stderr, /without arguments/u);
+});
+
+test("shallow and unverified history cannot establish unpushed commits", () => {
+  for (const shallow of ["true\n", null]) {
+    const [row] = branches(`feature\t${tip}\trefs/remotes/origin/feature`, [], [], (cmd, flag) => {
+      assert.equal(cmd, "rev-parse");
+
+      return flag === "--is-shallow-repository" ? shallow : base;
+    });
+
+    assert.deepEqual([row.ahead, row.behind], [null, null]);
+    assert.ok(row.holds.includes("Shallow or unverified history"));
+    assert.ok(!row.holds.includes("Unpushed commits"));
+  }
+});
+
+test("a second checkout can add lock and change warnings", () => {
+  const raw = `worktree /first\0HEAD ${tip}\0branch refs/heads/feature\0\0worktree /second\0HEAD ${tip}\0branch refs/heads/feature\0locked\0\0`;
+  const trees = worktrees(raw, (_, path) => (path === "/first" ? "" : "!! ignored\0"));
+  const [row] = branches(`feature\t${tip}\t\t\t`, trees, [], () => "false");
+  assert.match(row.holds.join(","), /Locked.*changes/u);
+  assert.equal(row.holds.length, new Set(row.holds).size);
 });

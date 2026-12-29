@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
+const host = "github.com";
 const repo = "renaissanceabc/the-montessorians";
 const sha = /^[0-9a-f]{40}$/u;
 const owner = "Activity and ownership unverified";
@@ -30,7 +31,7 @@ const api = (endpoint, paginate = false) => {
   const result = run("gh", [
     "api",
     "--hostname",
-    "github.com",
+    host,
     "--method",
     "GET",
     ...(paginate ? ["--paginate", "--slurp"] : []),
@@ -251,28 +252,34 @@ export const branches = (raw, trees, rows, read = git) => {
     return null;
   }
 
+  const complete = read("rev-parse", "--is-shallow-repository")?.trim() === "false";
+
   return raw
     .split("\n")
     .filter(Boolean)
     .map((line) => {
       const [name, tip, upstream, source, ref] = line.split("\t");
       const holds = [owner];
-      const checkout = trees?.find((tree) => tree.branch === name);
 
       if (!trees) {
         holds.push("Checkout inventory unavailable");
       }
 
-      if (checkout) {
-        holds.push(...checkout.holds.slice(1));
-      }
+      holds.push(
+        ...(trees ?? []).filter((tree) => tree.branch === name).flatMap((tree) => tree.holds)
+      );
 
       const tracked = upstream && read("rev-parse", "--verify", upstream)?.trim();
       let ahead = null;
       let behind = null;
 
       if (valid(tracked)) {
-        const counts = read("rev-list", "--left-right", "--count", `${tip}...${tracked}`);
+        const counts =
+          complete && read("rev-list", "--left-right", "--count", `${tip}...${tracked}`);
+
+        if (!complete) {
+          holds.push("Shallow or unverified history");
+        }
 
         if (counts) {
           [ahead, behind] = counts.trim().split("\t").map(Number);
@@ -304,7 +311,7 @@ export const branches = (raw, trees, rows, read = git) => {
         holds.push("No matching live remote tip");
       }
 
-      return { name, tip, upstream: upstream || null, ahead, behind, holds };
+      return { name, tip, upstream: upstream || null, ahead, behind, holds: [...new Set(holds)] };
     });
 };
 
@@ -317,7 +324,7 @@ const main = () => {
     ?.trim()
     .replace(/\.git$/u, "");
 
-  if (![`https://github.com/${repo}`, `git@github.com:${repo}`].includes(origin)) {
+  if (![`https://${host}/${repo}`, `git@${host}:${repo}`].includes(origin)) {
     throw new Error("Incomplete inventory");
   }
 

@@ -13,7 +13,7 @@ Keep the report local. It includes branch names, upstream refs and full commit I
 ## Reading the report
 
 - `remote` lists current GitHub branches. The command reads all pages of branches before and after reading all PR pages. A changed branch snapshot, duplicate records or a failed request makes the remote inventory unknown. These reads are not atomic and can go stale immediately.
-- `local` lists local heads and counts commits ahead of and behind the locally recorded upstream. A missing count is unknown. Check stale upstream warnings before interpreting counts. A branch can have a different upstream name or no live counterpart.
+- `local` lists local heads and counts commits ahead of and behind the locally recorded upstream. Counts stay unknown in shallow clones or when Git cannot verify the history. Warnings from every linked checkout of the branch are combined. Check stale upstream warnings before interpreting counts. A branch can have a different upstream name or no live counterpart.
 - `worktrees` lists linked checkouts including the primary checkout. A dirty status includes tracked edits, untracked files and ignored files such as build products. Locked, detached and unreadable checkouts remain on hold.
 
 A null inventory or nonzero exit means collection failed in whole or part. Check the origin, tools and read access. Missing local history, including shallow or partial clones, can prevent ancestry verification even when GitHub reports a merge.
