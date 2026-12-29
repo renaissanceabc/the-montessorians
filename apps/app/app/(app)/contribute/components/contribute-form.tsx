@@ -48,10 +48,11 @@ import {
 import type { SourceType, Tag } from "@/lib/content/types";
 import {
   crossFieldIssues,
-  githubSubmissionUrl,
+  fitsForm,
+  githubSubmission,
   submissionSchema,
   submissionToYaml,
-  yamlToSubmission,
+  parseSubmissionYaml,
 } from "@/lib/submission";
 import type { Submission } from "@/lib/submission";
 import { cn, toTitleCase } from "@/lib/utils";
@@ -371,7 +372,7 @@ const problemFor = (status: number): ServerProblem => {
 
     case 403: {
       return {
-        detail: "It was flagged as automated. Open it on GitHub instead; everything is filled in.",
+        detail: "It was flagged as automated. You can still open a request on GitHub.",
         title: "We couldn't accept this from your browser",
       };
     }
@@ -379,14 +380,14 @@ const problemFor = (status: number): ServerProblem => {
     case 429: {
       return {
         detail:
-          "You've hit the hourly limit for this form. Open it on GitHub instead; everything you entered is filled in.",
+          "You've hit the hourly limit for this form. You can still open a request on GitHub.",
         title: "That's a lot of submissions, thank you!",
       };
     }
 
     case 503: {
       return {
-        detail: "Open it on GitHub instead; everything you entered is filled in.",
+        detail: "You can still open a request on GitHub.",
         title: "Direct submissions aren't switched on yet",
       };
     }
@@ -398,30 +399,6 @@ const problemFor = (status: number): ServerProblem => {
       };
     }
   }
-};
-
-interface YamlParseResult {
-  submission?: Submission;
-  errors: string[];
-}
-
-/** The fields a js-yaml YAMLException (or a plain Error) carries. */
-interface YamlParseError {
-  reason?: string;
-  mark?: { line: number };
-  message?: string;
-}
-
-const sourceQuestion = (isContributor: boolean, isAlum: boolean) => {
-  if (isContributor) {
-    return "Where is their contribution documented?";
-  }
-
-  if (isAlum) {
-    return "How do we know they attended Montessori?";
-  }
-
-  return "How do we know about them?";
 };
 
 const PickKindHint = () => (
@@ -460,8 +437,8 @@ const YamlField = ({
         <FieldError errors={errors.map((message) => ({ message }))} />
       ) : (
         <FieldDescription>
-          Checked against the profile schema before it&apos;s sent. Switch back to Form to keep
-          editing with these values.
+          Checked against the profile schema before it&apos;s sent. Switch to Form when all your
+          answers fit its fields.
         </FieldDescription>
       )}
     </Field>
@@ -475,15 +452,57 @@ const focusProblem = (alert: HTMLDivElement | null) => {
   alert?.focus({ preventScroll: true });
 };
 
+const GithubOption = ({ prepare }: { prepare: () => ReturnType<typeof githubSubmission> }) => {
+  const [open, setOpen] = useState(false);
+  const draft = open ? prepare() : null;
+
+  return (
+    <div className="text-foreground flex min-w-0 flex-col gap-2 text-sm">
+      <button
+        aria-expanded={open}
+        className="text-left underline"
+        onClick={() => setOpen(!open)}
+        type="button"
+      >
+        {open ? "Hide GitHub options" : "Review draft for GitHub"}
+      </button>
+      {draft && (
+        <>
+          <p>
+            {draft.prefilled
+              ? "Opening GitHub puts this draft in the URL and your browser history. Remove private details first."
+              : "This draft is incomplete or too long for a link. Copy it into “Anything else” on GitHub and fill in the required fields. Nothing transfers automatically."}
+          </p>
+          <Textarea
+            aria-label="Draft for GitHub"
+            className="max-h-44 font-mono text-xs"
+            readOnly
+            value={draft.profile}
+          />
+          <Button
+            nativeButton={false}
+            render={<Link href={draft.url} prefetch={false} rel="noreferrer" target="_blank" />}
+            size="sm"
+            variant="outline"
+          >
+            {draft.prefilled ? "Open draft on GitHub" : "Open blank GitHub form"}
+            <ArrowUpRightIcon data-icon="inline-end" />
+          </Button>
+        </>
+      )}
+    </div>
+  );
+};
+
 const FormFooter = ({
   errors,
-  githubUrl,
+  prepare,
   problem,
   showSummary,
   submitting,
 }: {
   errors: ReturnType<typeof errorList>;
-  githubUrl: string;
+  prepare: () => ReturnType<typeof githubSubmission>;
   problem: ServerProblem | null;
   showSummary: boolean;
   submitting: boolean;
@@ -526,16 +545,7 @@ const FormFooter = ({
         <AlertTitle id="submission-title">{problem.title}</AlertTitle>
         <AlertDescription>
           <p id="submission-detail">{problem.detail}</p>
-          <Button
-            className="text-foreground mt-2 w-full no-underline sm:w-auto"
-            nativeButton={false}
-            render={<Link href={githubUrl} rel="noopener" target="_blank" />}
-            size="sm"
-            variant="outline"
-          >
-            Open it on GitHub
-            <ArrowUpRightIcon data-icon="inline-end" />
-          </Button>
+          <GithubOption prepare={prepare} />
         </AlertDescription>
       </Alert>
     )}
@@ -544,16 +554,10 @@ const FormFooter = ({
       <Button className="w-full sm:w-auto" disabled={submitting} size="lg" type="submit">
         {submitting ? "Submitting…" : "Submit for review"}
       </Button>
-      <Link
-        className="text-muted-foreground text-center text-sm hover:underline sm:text-left"
-        href={githubUrl}
-        target="_blank"
-      >
-        or open it as a GitHub issue
-      </Link>
+      {!problem && <GithubOption prepare={prepare} />}
     </div>
     <p className="text-muted-foreground text-xs">
-      Nothing is published until a maintainer reviews it.
+      GitHub issues are public. A maintainer reviews each request before adding a profile.
     </p>
   </div>
 );
@@ -689,7 +693,7 @@ export const ContributeForm = ({
   const values = useWatch({ control }) as FormValues;
 
   const [mode, setMode] = useState<Mode>("form");
-  // The YAML generated from the form, to tell whether it was edited.
+  // Keep the original text (including comments) while the form stays unchanged.
   const generatedYaml = useRef("");
   const [yamlText, setYamlText] = useState("");
   const [yamlErrors, setYamlErrors] = useState<string[]>([]);
@@ -697,7 +701,7 @@ export const ContributeForm = ({
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState<{ url: string } | null>(null);
 
-  const kinds = values.kinds ?? [];
+  const { kinds } = values;
   const isAlum = kinds.includes("alum");
   const isContributor = kinds.includes("contributor");
   const hasKind = kinds.length > 0;
@@ -706,51 +710,28 @@ export const ContributeForm = ({
   const errors = errorList(formState.errors);
   const showSummary = formState.submitCount > 0 && errors.length > 0;
 
-  // SAFETY: the draft has the submission's field names and types; githubSubmissionUrl
-  // only prefills an issue, so it accepts values that haven't been validated yet.
-  const githubUrl = githubSubmissionUrl(
-    toDraft(getValues()) as Partial<Submission> & { kinds: Kind[] }
-  );
+  const parseYaml = () => parseSubmissionYaml(yamlText, knownOrganizations);
 
-  const parseYaml = (): YamlParseResult => {
-    let candidate: unknown;
+  const formDraft = () => {
+    const draft = toDraft(getValues());
+    const parsed = submissionSchema.safeParse(draft);
 
-    try {
-      candidate = yamlToSubmission(yamlText, knownOrganizations);
-    } catch (error) {
-      // SAFETY: yamlToSubmission throws js-yaml's YAMLException or a plain Error; every
-      // field read below is optional and checked before use.
-      const e = error as YamlParseError;
+    // SAFETY: form controls supply the field types even when required answers are blank.
+    const profile = parsed.success
+      ? submissionToYaml(parsed.data)
+      : submissionToYaml(draft as Submission, { draft: true });
 
-      return {
-        errors: [
-          e.mark
-            ? `Line ${e.mark.line + 1}: ${e.reason ?? "invalid YAML"}`
-            : (e.message ?? "Invalid YAML"),
-        ],
-      };
+    return { profile, submission: parsed.data };
+  };
+
+  const prepare = () => {
+    if (mode === "yaml") {
+      return githubSubmission(yamlText, parseYaml().submission);
     }
 
-    const parsed = submissionSchema.safeParse(candidate);
+    const { profile, submission } = formDraft();
 
-    if (parsed.success) {
-      return { errors: [], submission: parsed.data };
-    }
-
-    // SAFETY: crossFieldIssues reads kinds, roles, and sources with optional chaining,
-    // so a partially valid candidate is safe to check.
-    const issues = [
-      ...parsed.error.issues,
-      ...crossFieldIssues(candidate as Parameters<typeof crossFieldIssues>[0]),
-    ];
-
-    return {
-      errors: [
-        ...new Set(
-          issues.map((i) => `${i.path.length ? `${i.path.join(".")}: ` : ""}${i.message}`)
-        ),
-      ],
-    };
+    return githubSubmission(profile === generatedYaml.current ? yamlText : profile, submission);
   };
 
   const switchMode = (next: Mode) => {
@@ -759,37 +740,40 @@ export const ContributeForm = ({
     }
 
     if (next === "yaml") {
-      const draft = toDraft(getValues());
-      const parsed = submissionSchema.safeParse(draft);
+      const { profile } = formDraft();
 
-      // SAFETY: an incomplete draft is only turned into YAML text to edit, with the
-      // required fields left blank; nothing is submitted from it.
-      const text = parsed.success
-        ? submissionToYaml(parsed.data)
-        : submissionToYaml(draft as Submission, { draft: true });
+      if (profile !== generatedYaml.current) {
+        setYamlText(profile);
+        generatedYaml.current = profile;
+      }
+    } else if (yamlText !== generatedYaml.current) {
+      const { submission, errors: problems } = parseYaml();
 
-      generatedYaml.current = text;
-      setYamlText(text);
-      setYamlErrors([]);
-    } else {
-      // Carry YAML edits back into the form when they parse. Untouched YAML
-      // leaves the form as it was.
-      if (yamlText === generatedYaml.current) {
-        setMode(next);
+      if (!submission) {
+        setYamlErrors(["Finish the YAML before switching to Form.", ...problems]);
+        focusField("yaml");
 
         return;
       }
 
-      try {
-        // SAFETY: toValues only reads fields with defaults, so a partial or loosely typed
-        // parse still produces complete form values.
-        const candidate = yamlToSubmission(yamlText, knownOrganizations) as Partial<Submission>;
-        reset(toValues(candidate), { keepSubmitCount: true });
-      } catch {
-        // Unparseable YAML: keep the form as it was.
+      const nextValues = toValues(submission);
+      const roundTrip = submissionSchema.safeParse(toDraft(nextValues));
+
+      if (!roundTrip.success || !fitsForm(yamlText, roundTrip.data)) {
+        setYamlErrors([
+          "Some details don’t fit the form. Keep editing in YAML or use the GitHub option below.",
+        ]);
+        focusField("yaml");
+
+        return;
       }
+
+      generatedYaml.current = submissionToYaml(roundTrip.data);
+      reset(nextValues, { keepSubmitCount: true });
     }
 
+    setYamlErrors([]);
+    setProblem(null);
     setMode(next);
   };
 
@@ -1142,7 +1126,11 @@ export const ContributeForm = ({
               formState.errors.sourceUrl || formState.errors.sourceNote ? true : undefined
             }
           >
-            <FieldLegend variant="label">{sourceQuestion(isContributor, isAlum)}</FieldLegend>
+            <FieldLegend variant="label">
+              {isContributor
+                ? "Where is their contribution documented?"
+                : "How do we know they attended Montessori?"}
+            </FieldLegend>
             <Controller
               control={control}
               name="sourceType"
@@ -1304,7 +1292,10 @@ export const ContributeForm = ({
       {mode === "yaml" && (
         <YamlField
           errors={yamlErrors}
-          onTextChange={setYamlText}
+          onTextChange={(text) => {
+            setYamlText(text);
+            setYamlErrors([]);
+          }}
           reference={yamlReference}
           text={yamlText}
         />
@@ -1313,7 +1304,7 @@ export const ContributeForm = ({
       {(mode === "yaml" || hasKind) && (
         <FormFooter
           errors={errors}
-          githubUrl={githubUrl}
+          prepare={prepare}
           problem={problem}
           showSummary={showSummary && mode === "form"}
           submitting={submitting}

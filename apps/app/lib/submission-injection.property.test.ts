@@ -49,9 +49,18 @@ test("a new organization's name can't add lines to the YAML or the issue", () =>
       const doc = load(submissionToYaml(submission)) as YamlMap;
       assert.equal(doc.pinned, undefined);
       const body = issueBody(submission);
-      const line = body.split("\n").find((l) => l.startsWith("**New organizations to add:**"));
-      assert.ok(line);
-      assert.doesNotMatch(line, LINE_BREAK_REGEX);
+
+      const expected = names.map((name) => {
+        const clean = name.replaceAll(/[\n\v\f\r\u0085\u2028\u2029]+/gu, " ").trim();
+
+        const fence = "`".repeat(
+          1 + Math.max(0, ...(clean.match(/`+/gu) ?? []).map((run) => run.length))
+        );
+
+        return `${fence} ${clean} ${fence}`;
+      });
+
+      assert.ok(body.includes(`\n\n**New organizations to add:** ${expected.join(", ")}\n\n`));
     })
   );
 });

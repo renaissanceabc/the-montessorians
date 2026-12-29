@@ -1,4 +1,4 @@
-import { dump, load } from "js-yaml";
+import { dump, load, YAMLException } from "js-yaml";
 import { z } from "zod";
 
 import {
@@ -145,8 +145,6 @@ export const slugify = (name: string) =>
     .replaceAll(NON_ALPHANUMERIC_RUN_REGEX, "-")
     .replaceAll(EDGE_HYPHENS_REGEX, "");
 
-const tagSlug = (tag: string) => slugify(tag);
-
 /** New organizations named in a submission, which maintainers add to data/organizations. */
 export const newOrganizations = (s: Submission): string[] =>
   [...(s.schools ?? []), ...(s.affiliations ?? [])].flatMap((o) =>
@@ -212,7 +210,7 @@ export const submissionToYaml = (s: Submission, { draft = false } = {}): string 
     entries.push(["kind", isAlum ? ["alum", "contributor"] : "contributor"], ["roles", s.roles]);
   }
 
-  entries.push(["tagline", s.tagline], ["bio", s.bio], ["tags", s.tags.map(tagSlug)]);
+  entries.push(["tagline", s.tagline], ["bio", s.bio], ["tags", s.tags.map(slugify)]);
 
   if (isAlum) {
     entries.push(
@@ -284,12 +282,13 @@ export const yamlToSubmission = (text: string, knownOrganizations = new Map<stri
   // booleans, null, Dates, Uint8Arrays (!!binary), arrays, and plain objects.
   const loaded = load(text) as YamlNode | undefined;
   const doc: YamlMap = isYamlMap(loaded) ? loaded : {};
-  const kinds = [doc.kind ?? "alum"].flat().filter((k) => k === "alum" || k === "contributor");
+  const kind = doc.kind === undefined ? "alum" : doc.kind;
 
   const fromRefs = (refs: YamlNode | undefined) =>
     Array.isArray(refs)
       ? refs.map((ref) => {
-          const slug = String(fieldOf(ref, "organization") ?? "");
+          const organization = fieldOf(ref, "organization");
+          const slug = z.string().safeParse(organization).data ?? "";
           const known = knownOrganizations.get(slug);
 
           return {
@@ -303,11 +302,36 @@ export const yamlToSubmission = (text: string, knownOrganizations = new Map<stri
   return {
     ...doc,
     affiliations: fromRefs(doc.affiliations),
-    kinds: kinds.length ? kinds : ["alum"],
+    kinds: Array.isArray(kind) ? kind : [kind],
     schools: fromRefs(doc.schools),
     sources: Array.isArray(doc.sources) ? doc.sources : [],
-    tags: Array.isArray(doc.tags) ? doc.tags.map(String) : [],
+    tags: Array.isArray(doc.tags) ? doc.tags : [],
   };
+};
+
+/** Validate before any draft reaches the form controls or GitHub prefill. */
+export const parseSubmissionYaml = (text: string, knownOrganizations?: Map<string, string>) => {
+  try {
+    const parsed = submissionSchema.safeParse(yamlToSubmission(text, knownOrganizations));
+
+    if (parsed.success) {
+      return { errors: [], submission: parsed.data };
+    }
+
+    // Only the form runs crossFieldIssues on drafts. YAML rows may be null or scalars.
+    const errors = parsed.error.issues.map(
+      (issue) => `${issue.path.length ? `${issue.path.join(".")}: ` : ""}${issue.message}`
+    );
+
+    return { errors: [...new Set(errors)] };
+  } catch (error) {
+    const message =
+      error instanceof YAMLException && error.mark
+        ? `Line ${error.mark.line + 1}: ${error.reason}`
+        : "Invalid YAML";
+
+    return { errors: [message] };
+  }
 };
 
 export const issueTitle = (s: Pick<Submission, "kinds" | "name">) =>
@@ -374,18 +398,47 @@ const kindOption = (kinds: Submission["kinds"]): string => {
   return kinds[0] === "contributor" ? "Contributed to the field" : "Attended Montessori";
 };
 
-/** Prefilled GitHub issue (issue form 01_profile_request.yml), for the GitHub route. */
-export const githubSubmissionUrl = (s: Partial<Submission> & { kinds: Submission["kinds"] }) => {
-  const firstSource = s.sources?.[0];
+const TEMPLATE = "01_profile_request.yml";
+const MAX_ISSUE_URL_LENGTH = 2000;
 
-  return githubIssueUrl("01_profile_request.yml", {
-    kind: kindOption(s.kinds),
-    name: s.name,
-    roles: s.roles?.join(", "),
-    source: firstSource?.url ?? firstSource?.note,
-    source_type: firstSource?.type,
-    tagline: s.tagline,
-    tags: s.tags?.join(", "),
-    title: s.name ? issueTitle({ kinds: s.kinds, name: s.name }) : undefined,
-  });
+/** Never truncate the profile or put an invalid draft into a query string. */
+export const githubSubmission = (profile: string, submission?: Submission) => {
+  if (submission) {
+    const [first] = submission.sources;
+
+    const issueUrl = githubIssueUrl(TEMPLATE, {
+      kind: kindOption(submission.kinds),
+      name: submission.name,
+      profile,
+      roles: submission.roles?.join(", "),
+      source: first.note && first.type === "personal-knowledge" ? first.note : first.url,
+      source_type: first.type,
+      tagline: submission.tagline,
+      tags: submission.tags.join(", "),
+      title: issueTitle(submission),
+    });
+
+    if (issueUrl.length <= MAX_ISSUE_URL_LENGTH) {
+      return { prefilled: true, profile, url: issueUrl };
+    }
+  }
+
+  return { prefilled: false, profile, url: githubIssueUrl(TEMPLATE, {}) };
+};
+
+/** Compare the actual YAML fields, including ones stripped by schema validation. */
+export const fitsForm = (text: string, form: Submission) => {
+  // SAFETY: these are the same js-yaml nodes read by yamlToSubmission.
+  const original = load(text) as YamlNode;
+  // SAFETY: submissionToYaml always writes a mapping.
+  const regenerated = load(submissionToYaml(form)) as YamlMap;
+
+  return (
+    isYamlMap(original) &&
+    Object.entries(original).every(
+      ([key, value]) =>
+        Object.hasOwn(regenerated, key) &&
+        dump(value, { sortKeys: true }) === dump(regenerated[key], { sortKeys: true })
+    )
+  );
 };

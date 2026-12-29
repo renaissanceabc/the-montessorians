@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { load } from "js-yaml";
+import { dump, load } from "js-yaml";
 
 import {
-  githubSubmissionUrl,
+  fitsForm,
+  githubSubmission,
   newOrganizations,
+  parseSubmissionYaml,
   submissionSchema,
   submissionToYaml,
   yamlToSubmission,
@@ -83,20 +85,85 @@ describe("submission", () => {
   });
 });
 
-describe("githubSubmissionUrl", () => {
-  test("prefills the issue form's fields", () => {
-    const url = new URL(
-      githubSubmissionUrl({
-        kinds: ["alum", "contributor"],
-        name: "Jane Doe",
-        roles: ["researcher", "author"],
-        sources: [{ note: undefined, type: "article", url: "https://example.com/jane" }],
-      })
-    );
+describe("contribution drafts", () => {
+  const simple = submissionSchema.parse({ ...alum, tags: ["engineer"] });
+  const profile = submissionToYaml(simple);
 
+  test("keeps malformed rows out of form controls", () => {
+    for (const field of [
+      "sources: [null]",
+      "links: [null]",
+      "sources: [{type: article, url: 3}]",
+      "tags: [null]",
+      "kind: [invalid]",
+      "schools: [null]",
+    ]) {
+      // SAFETY: every fixture above is a single YAML mapping.
+      const text = dump({ ...simple, ...(load(field) as YamlMap) });
+      const result = parseSubmissionYaml(text);
+      assert.equal(result.submission, undefined, field);
+      assert.ok(result.errors.length, field);
+    }
+  });
+
+  test("switches only when every YAML field survives the form", () => {
+    assert.ok(fitsForm(profile, simple));
+    assert.ok(parseSubmissionYaml("name: Jane Doe").errors.length);
+    assert.match(parseSubmissionYaml("name: [").errors[0], /^Line /u);
+
+    for (const extra of [
+      "quotes: [First, Second]",
+      "montessori_notes: More",
+      "contributions: [{title: Work, type: book}]",
+      "custom: true",
+    ]) {
+      assert.equal(fitsForm(profile + extra, simple), false, extra);
+    }
+
+    assert.equal(
+      fitsForm(
+        profile.replace(
+          "status:",
+          "  - type: article\n    url: https://example.com/second\nstatus:"
+        ),
+        simple
+      ),
+      false
+    );
+  });
+
+  test("prefills the template with the exact current YAML and both kinds", () => {
+    const both = submissionSchema.parse({
+      ...alum,
+      kinds: ["alum", "contributor"],
+      roles: ["researcher", "author"],
+      quotes: ["First", "Second"],
+      education_notes: "School",
+      montessori_notes: "Work",
+      contributions: [{ title: "Title", type: "book" }],
+      sources: [...alum.sources, { type: "personal-knowledge", note: "Classmate" }],
+    });
+
+    const text = `${submissionToYaml(both)}# Additional context`;
+    const result = githubSubmission(text, both);
+    assert.ok(result.prefilled);
+    const url = new URL(result.url);
     assert.equal(url.searchParams.get("template"), "01_profile_request.yml");
     assert.equal(url.searchParams.get("kind"), "Both");
     assert.equal(url.searchParams.get("roles"), "researcher, author");
     assert.equal(url.searchParams.get("source_type"), "article");
+    assert.equal(url.searchParams.get("profile"), text);
+    assert.equal(fitsForm(text, simple), false);
+  });
+
+  test("offers the intact draft separately when incomplete or too long after encoding", () => {
+    const long = `${profile}# ${"字".repeat(300)}`;
+
+    for (const result of [githubSubmission("name: ["), githubSubmission(long, simple)]) {
+      assert.equal(result.prefilled, false);
+      assert.deepEqual([...new URL(result.url).searchParams.keys()], ["template"]);
+    }
+
+    assert.equal(githubSubmission(long, simple).profile, long);
   });
 });
