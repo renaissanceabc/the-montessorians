@@ -1,5 +1,13 @@
 # app
 
+## [0.6.1](https://github.com/renaissanceabc/the-montessorians/compare/v0.6.0...v0.6.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* focus the error message when a contribution fails ([#112](https://github.com/renaissanceabc/the-montessorians/issues/112)) ([6e33e62](https://github.com/renaissanceabc/the-montessorians/commit/6e33e62ff8193665f1f594e16d3004151c939505))
+* scroll the contribute thank-you message into view ([#111](https://github.com/renaissanceabc/the-montessorians/issues/111)) ([4108fbf](https://github.com/renaissanceabc/the-montessorians/commit/4108fbfea66675a1e6ff523ce16a2e74f74963a8))
+
 ## [0.6.0](https://github.com/renaissanceabc/the-montessorians/compare/v0.5.1...v0.6.0) (2026-12-25)
 
 
