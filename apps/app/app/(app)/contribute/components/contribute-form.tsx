@@ -337,11 +337,22 @@ const errorList = (errors: FieldErrors<FormValues>) => {
   return out;
 };
 
-const focusField = (name: string) => {
-  const el = document.querySelector<HTMLElement>(`#${CSS.escape(fieldId(name))}`);
+/** Centers `el` clear of the sticky header, then moves focus to `target`. */
+const scrollAndFocus = (el: HTMLElement | null, target = el) => {
   const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   el?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
-  el?.focus({ preventScroll: true });
+  target?.focus({ preventScroll: true });
+};
+
+const focusField = (name: string) => {
+  scrollAndFocus(document.querySelector<HTMLElement>(`#${CSS.escape(fieldId(name))}`));
+};
+
+// The card is far shorter than the form it replaces, so the old scroll position hides it.
+const showConfirmation = (card: HTMLDivElement | null) => {
+  if (card) {
+    scrollAndFocus(card, card.querySelector("h2"));
+  }
 };
 
 interface ServerProblem {
@@ -854,9 +865,14 @@ export const ContributeForm = ({
 
   if (submitted) {
     return (
-      <div className="flex flex-col items-center gap-4 rounded-lg border border-black/10 bg-white/60 px-6 py-10 text-center transition-[opacity,scale] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] starting:scale-[0.97] starting:opacity-0 motion-reduce:starting:scale-100">
+      <div
+        className="flex flex-col items-center gap-4 rounded-lg border border-black/10 bg-white/60 px-6 py-10 text-center transition-[opacity,scale] duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] starting:scale-[0.97] starting:opacity-0 motion-reduce:starting:scale-100"
+        ref={showConfirmation}
+      >
         <CheckCircle2Icon className="text-primary size-10 transition-[opacity,scale] delay-80 duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] starting:scale-80 starting:opacity-0 motion-reduce:starting:scale-100" />
-        <h2 className="type-section">Thank you!</h2>
+        <h2 className="type-section focus:outline-none" tabIndex={-1}>
+          Thank you!
+        </h2>
         <p className="text-muted-foreground max-w-md text-sm">
           A maintainer will review the submission before it&apos;s published. You can follow along
           on GitHub.
