@@ -57,7 +57,7 @@
       "tailwindcss": "^4",
       "turbo": "^2.11.17",
       "tw-animate-css": "^1.5.0",
-      "typescript": "^5.9.3",
+      "typescript": "^7.1.2",
       "ultracite": "8.4.1",
       "use-debounce": "^10.1.3",
       "zod": "^4.3.5"
