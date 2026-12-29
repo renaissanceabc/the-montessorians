@@ -16,6 +16,7 @@ import { routes } from "./log";
 class RouteProcessor extends BatchSpanProcessor {
   override onEnd(span: ReadableSpan) {
     const status = span.attributes["http.response.status_code"];
+
     if (
       span.instrumentationScope.name !== "montessorians.routes" ||
       !routes.some((route) => route === span.name) ||
@@ -27,6 +28,7 @@ class RouteProcessor extends BatchSpanProcessor {
     ) {
       return;
     }
+
     const { traceId, spanId, traceFlags } = span.spanContext();
     super.onEnd({
       attributes: { "http.response.status_code": status },
@@ -58,17 +60,20 @@ export const registerTelemetry = (
   if (globalThis.montessoriansTelemetry) {
     return;
   }
+
   const spans = new RouteProcessor(traces);
   registerOTel({
     instrumentations: [],
     serviceName: process.env.OTEL_SERVICE_NAME,
     spanProcessors: [spans],
   });
+
   // A private provider keeps unrelated SDK log records out of the export.
   const provider = new LoggerProvider({
-    processors: [new BatchLogRecordProcessor(logs)],
+    processors: [new BatchLogRecordProcessor({ exporter: logs })],
     resource: spans.resource,
   });
+
   const logger = provider.getLogger("montessorians");
   globalThis.montessoriansTelemetry = {
     emit(event, status) {
