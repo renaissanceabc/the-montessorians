@@ -32,7 +32,7 @@ class Ownership(unittest.TestCase):
         self.group = self.mock("control.os.getpgrp", return_value=42)
         self.owner = self.mock("control.os.getpgid", return_value=42)
         self.inspect = self.mock("control.subprocess.run")
-        self.inspect.return_value = Mock(stderr="", stdout=f"p43\nf5\nn*:{c.PORT}\n")
+        self.inspect.return_value = Mock(returncode=0, stderr="", stdout=f"p43\nf5\nn*:{c.PORT}\n")
         self.ps = self.mock("control.subprocess.check_output", return_value="1 2")
         self.mock("control.time.sleep")
         self.spawn = self.mock("control.subprocess.Popen")
@@ -48,7 +48,7 @@ class Ownership(unittest.TestCase):
         msg = dict(action=action, launch={**self.run_id, **changes})
         conn.makefile.return_value = io.BytesIO(json.dumps(msg).encode())
         c.handle(conn, self.run_id)
-        conn.sendall.assert_called_once_with(b"ok")
+        conn.sendall.assert_called_with(b"ok")
 
     def reject(self):
         for action in ("doctor", "stop"):
@@ -111,6 +111,41 @@ class Ownership(unittest.TestCase):
         self.assertEqual(request.call_count, 2)
         self.kill.assert_not_called()
 
+    def test_empty_inventory_and_inspection_errors(self):
+        result = self.inspect.return_value
+        result.returncode, result.stdout = 1, ""
+        self.assertEqual(c.listeners(), set())
+        self.reject()
+        for code, diagnostic in ((0, ""), (1, "permission denied"), (2, "")):
+            result.returncode, result.stderr = code, diagnostic
+            with self.assertRaises(RuntimeError):
+                c.listeners()
+
+    def test_replaced_socket_and_reused_peer_pid(self):
+        client = self.socket.return_value.__enter__.return_value
+        client.recv.return_value = b"ok"
+        peer = self.mock("control.peer_pid", return_value=99)
+        for pid in (99, 42):
+            peer.return_value = pid
+            for action in ("doctor", "stop"):
+                client.makefile.return_value = io.BytesIO(b"old\n")
+                with self.assertRaises(RuntimeError):
+                    c.request(self.run_id, action)
+        client.sendall.assert_not_called()
+        client.makefile.return_value = io.BytesIO(self.run_id["run"].encode() + b"\n")
+        c.request(self.run_id, "doctor")
+        client.sendall.assert_called_once()
+
+    def test_kernel_peer_credentials(self):
+        client = Mock()
+        self.mock("control.sys.platform", new="darwin")
+        client.getsockopt.return_value = 42
+        self.assertEqual(c.peer_pid(client), 42)
+        client.getsockopt.assert_called_once_with(0, 2)
+        with patch("control.sys.platform", "linux"), patch.object(c.socket, "SO_PEERCRED", 17, create=True):
+            client.getsockopt.return_value = c.struct.pack("iII", 42, 7, 8)
+            self.assertEqual(c.peer_pid(client), 42)
+
     def test_dead_leader(self):
         self.socket.return_value.__enter__.return_value.connect.side_effect = ConnectionRefusedError()
         for action in (c.doctor, c.stop):
@@ -127,7 +162,7 @@ class Ownership(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 c.stop(self.run_id)
             self.assertTrue(c.MANIFEST.exists() and c.LOG.exists())
-        self.inspect.return_value.stdout = "p2\nn*:80\n"
+        self.inspect.return_value = Mock(returncode=1, stdout="", stderr="")
         self.ps.return_value = "1 2"
         c.stop(self.run_id)
         self.assertFalse(c.STATE.exists())
@@ -136,7 +171,7 @@ class Ownership(unittest.TestCase):
     def test_launch(self):
         with self.assertRaises(RuntimeError):
             c.launch()
-        self.inspect.return_value.stdout = "p2\nn*:80\n"
+        self.inspect.return_value = Mock(returncode=1, stdout="", stderr="")
         with self.assertRaises(FileExistsError):
             c.launch()
         self.spawn.assert_not_called()

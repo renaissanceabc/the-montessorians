@@ -8,6 +8,7 @@ import re
 import secrets
 import signal
 import socket
+import struct
 import subprocess
 import sys
 import time
@@ -31,8 +32,12 @@ def require(condition, message):
 def listeners():
     # Inspect both address families. Never interpret a failed inspection as a free port.
     result = subprocess.run(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"],
-                            capture_output=True, text=True, timeout=5, check=True)
-    require(not result.stderr and result.stdout.startswith("p") and "\nn" in result.stdout, "cannot verify TCP listeners")
+                            capture_output=True, text=True, timeout=5)
+    # lsof returns 1 with no output for an empty selection. Errors emit diagnostics.
+    if result.returncode == 1 and not result.stdout and not result.stderr:
+        return set()
+    require(result.returncode == 0 and not result.stderr and result.stdout.startswith("p")
+            and "\nn" in result.stdout, "cannot verify TCP listeners")
     owners = set()
     pid = None
     for line in result.stdout.splitlines():
@@ -65,6 +70,7 @@ def verify(run):
 
 def handle(conn, run):
     conn.settimeout(10)
+    conn.sendall(run["run"].encode() + b"\n")
     request = json.loads(conn.makefile("rb").readline(4096))
     require(request["launch"] == run, "wrong launch")
     verify(run)
@@ -98,11 +104,27 @@ def supervise(run_id):
                         conn.sendall(str(error).encode()[:512])
 
 
+def peer_pid(client):
+    if sys.platform == "darwin":
+        # Darwin sys/un.h: SOL_LOCAL, LOCAL_PEERPID.
+        return client.getsockopt(0, 2)
+    if sys.platform == "linux":
+        credentials = client.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)
+        return struct.unpack("iII", credentials)[0]
+    raise RuntimeError("cannot identify the control socket peer")
+
+
 def request(run, action):
     require(run["root"] == str(ROOT) and run["port"] == PORT, "wrong checkout or port")
     with socket.socket(socket.AF_UNIX) as client:
         client.settimeout(12)
         client.connect(SOCKET)
+        pid = peer_pid(client)
+        require(pid > 1 and pid == run["pid"] == os.getpgid(pid) == os.getsid(pid),
+                "wrong control socket peer")
+        # Require the leader to identify this launch before revealing the record.
+        greeting = client.makefile("rb").readline(64)
+        require(greeting == run["run"].encode() + b"\n", "wrong launch")
         client.sendall(json.dumps(dict(launch=run, action=action)).encode() + b"\n")
         reply = client.recv(512)
         require(reply == b"ok", reply.decode() or "no reply from launch")
