@@ -17,8 +17,6 @@ const CSV_SPECIAL_CHARS_REGEX = /[",\r\n]/u;
 
 // Bulk exports of the dataset, served from /data/*.
 
-const LICENSE = LICENSE_URL;
-
 export const DOWNLOADS = [
   {
     format: "application/json",
@@ -82,7 +80,7 @@ export const personRecord = (profile: Profile) => ({
 
 export const peopleJson = () => ({
   generatedAt: new Date().toISOString(),
-  license: LICENSE,
+  license: LICENSE_URL,
   people: getAllProfiles().map(personRecord),
 });
 

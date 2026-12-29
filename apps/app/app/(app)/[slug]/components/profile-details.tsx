@@ -24,6 +24,7 @@ import type { ReactNode } from "react";
 import { OrgLogo } from "@/components/org-logo";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { CorrectionButton, otherNames, RecordDetails } from "@/components/record-rail";
+import type { RecordIdentifier } from "@/components/record-rail";
 import { Badge } from "@/components/ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { HowWeVerify } from "@/components/verification";
@@ -46,12 +47,6 @@ const REVEAL_STAGGER_MS = 30;
 
 /** Co-authors named before "and N others". */
 const COAUTHORS_SHOWN = 2;
-
-export interface IdentifierLink {
-  label: string;
-  value: string;
-  url: string;
-}
 
 export type ContributionLink = Contribution & { href: string | null; host: string | null };
 
@@ -136,20 +131,16 @@ export const Section = ({
   title,
   count,
   info,
-  aside,
   id,
-  className,
   children,
 }: {
   title: string;
   count?: number;
   info?: ReactNode;
-  aside?: ReactNode;
   id?: string;
-  className?: string;
   children: ReactNode;
 }) => (
-  <section className={cn("flex w-full min-w-0 scroll-mt-28 flex-col gap-2.5", className)} id={id}>
+  <section className="flex w-full min-w-0 scroll-mt-28 flex-col gap-2.5" id={id}>
     <div className="flex min-h-6 items-center justify-between gap-4">
       <div className="flex items-center gap-1.5">
         <h2 className="type-eyebrow">
@@ -158,7 +149,6 @@ export const Section = ({
         </h2>
         {info}
       </div>
-      {aside}
     </div>
     {children}
   </section>
@@ -510,7 +500,7 @@ export const ProfileRail = ({
   correctionUrl,
 }: {
   profile: ProfileDetails;
-  identifiers: IdentifierLink[];
+  identifiers: RecordIdentifier[];
   related: RelatedPerson[];
   permanentId: { value: string; url: string };
   correctionUrl: string;

@@ -110,10 +110,7 @@ const TagProfilesPageView = ({
   return (
     <Container className="flex flex-col gap-6 pt-6 pb-16 lg:pt-8">
       <div className="flex flex-col gap-3">
-        <Breadcrumbs
-          align="start"
-          items={[{ href: "/tags", label: "Tags" }, { label: tag.label }]}
-        />
+        <Breadcrumbs items={[{ href: "/tags", label: "Tags" }, { label: tag.label }]} />
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div className="flex min-w-0 flex-col gap-2">
             <h1 className="type-title">{tag.label}</h1>

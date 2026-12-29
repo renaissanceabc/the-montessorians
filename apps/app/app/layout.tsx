@@ -1,6 +1,5 @@
 import "./globals.css";
 import type { Metadata } from "next";
-import { NuqsAdapter } from "nuqs/adapters/next/app";
 import type React from "react";
 import { Suspense } from "react";
 
@@ -31,17 +30,15 @@ const RootLayout = ({
       >
         Skip to content
       </a>
-      <NuqsAdapter>
-        <Suspense fallback={null}>
-          <Header />
-          <main className="scroll-mt-24 focus:outline-none" id="main" tabIndex={-1}>
-            {children}
-          </main>
-          <Footer />
-          <Toaster richColors />
-          <DevTools />
-        </Suspense>
-      </NuqsAdapter>
+      <Suspense fallback={null}>
+        <Header />
+        <main className="scroll-mt-24 focus:outline-none" id="main" tabIndex={-1}>
+          {children}
+        </main>
+        <Footer />
+        <Toaster richColors />
+        <DevTools />
+      </Suspense>
     </body>
   </html>
 );

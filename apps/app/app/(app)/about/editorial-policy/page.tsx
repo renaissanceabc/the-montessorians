@@ -36,10 +36,7 @@ const EditorialPolicy = () => (
   <Container className="pt-6 pb-16 lg:pt-8" size="reading">
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        <Breadcrumbs
-          align="start"
-          items={[{ href: "/about", label: "About" }, { label: "Editorial policy" }]}
-        />
+        <Breadcrumbs items={[{ href: "/about", label: "About" }, { label: "Editorial policy" }]} />
         <h1 className="type-title">Editorial policy</h1>
         <p className="type-lead">
           Who we include, what counts as evidence, and how records are corrected.

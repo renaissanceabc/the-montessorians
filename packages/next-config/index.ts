@@ -148,10 +148,6 @@ export const config: NextConfig = {
         destination: "https://us.i.posthog.com/:path*",
         source: "/relay-r9etm/:path*",
       },
-      {
-        destination: "https://us.i.posthog.com/decide",
-        source: "/relay-r9etm/decide",
-      },
     ]),
 
   // This is required to support PostHog trailing slash API requests
