@@ -85,12 +85,12 @@ class Ownership(unittest.TestCase):
     def test_listener(self):
         self.owner.return_value = 99
         self.reject()
-        self.inspect.return_value.stdout += f"p44\nn[::1]:{c.PORT}\n"
+        self.inspect.return_value.stdout += f"p44\nf6\nn[::1]:{c.PORT}\n"
         self.owner.side_effect = lambda pid: 42 if pid == 43 else 99
         self.reject()
         self.owner.side_effect = ProcessLookupError()
         self.reject()
-        self.inspect.return_value.stdout = "p43\nn*:80\n"
+        self.inspect.return_value.stdout = "p43\nf5\nn*:80\n"
         self.reject()
         self.inspect.side_effect = FileNotFoundError()
         self.reject()
@@ -111,6 +111,13 @@ class Ownership(unittest.TestCase):
         self.assertEqual(request.call_count, 2)
         self.kill.assert_not_called()
 
+    def test_partial_listener_inventory(self):
+        result = self.inspect.return_value
+        owned = result.stdout
+        for partial in ("p44", "p44\nf6", "f6", "p44\nf6\nnunknown", "unknown"):
+            result.stdout = owned + partial + "\n"
+            self.reject()
+
     def test_empty_inventory_and_inspection_errors(self):
         result = self.inspect.return_value
         result.returncode, result.stdout = 1, ""
@@ -125,10 +132,10 @@ class Ownership(unittest.TestCase):
         client = self.socket.return_value.__enter__.return_value
         client.recv.return_value = b"ok"
         peer = self.mock("control.peer_pid", return_value=99)
-        for pid in (99, 42):
+        for pid, greeting in ((99, self.run_id["run"]), (42, "old")):
             peer.return_value = pid
             for action in ("doctor", "stop"):
-                client.makefile.return_value = io.BytesIO(b"old\n")
+                client.makefile.return_value = io.BytesIO(greeting.encode() + b"\n")
                 with self.assertRaises(RuntimeError):
                     c.request(self.run_id, action)
         client.sendall.assert_not_called()

@@ -31,21 +31,34 @@ def require(condition, message):
 
 def listeners():
     # Inspect both address families. Never interpret a failed inspection as a free port.
-    result = subprocess.run(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-Fpn"],
+    result = subprocess.run(["lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-T", "-Fpfn"],
                             capture_output=True, text=True, timeout=5)
     # lsof returns 1 with no output for an empty selection. Errors emit diagnostics.
     if result.returncode == 1 and not result.stdout and not result.stderr:
         return set()
-    require(result.returncode == 0 and not result.stderr and result.stdout.startswith("p")
-            and "\nn" in result.stdout, "cannot verify TCP listeners")
+    require(result.returncode == 0 and not result.stderr, "cannot verify TCP listeners")
     owners = set()
     pid = None
+    complete = True
+    pending_file = False
     for line in result.stdout.splitlines():
-        if line.startswith("p"):
+        if re.fullmatch(r"p[1-9][0-9]*", line):
+            require(complete, "incomplete listener process")
             pid = int(line[1:])
-        elif line.startswith("n") and line.endswith(":" + PORT):
-            require(pid and pid > 1, "unknown listener")
-            owners.add(pid)
+            complete = False
+        elif re.fullmatch(r"f[0-9]+", line):
+            require(pid and not pending_file, "incomplete listener descriptor")
+            pending_file = True
+            complete = False
+        elif re.fullmatch(r"n.+:[0-9]+", line):
+            require(pending_file, "listener without a descriptor")
+            if line.endswith(":" + PORT):
+                owners.add(pid)
+            complete = True
+            pending_file = False
+        else:
+            raise RuntimeError("unknown listener record")
+    require(pid and complete, "incomplete listener inventory")
     return owners
 
 
