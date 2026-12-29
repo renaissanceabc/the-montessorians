@@ -2,13 +2,30 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import signal
+import subprocess
 import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
 os.environ["VERIFY_PORT"] = "3010"
 import control as c
+
+
+class Wrapper(unittest.TestCase):
+    def test_relative_invocation_ignores_foreign_cdpath(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            local, foreign = Path(tmp) / "local", Path(tmp) / "foreign"
+            for checkout in (local, foreign):
+                scripts = checkout / "scripts"
+                scripts.mkdir(parents=True)
+                shutil.copy(c.SCRIPT.with_suffix(".sh"), scripts)
+                (scripts / "control.py").write_text(f"print({checkout.name!r})")
+            output = subprocess.check_output(
+                ["scripts/control.sh", "doctor"], cwd=local,
+                env=dict(os.environ, CDPATH=str(foreign)), text=True)
+            self.assertEqual(output.strip(), "local")
 
 
 class Ownership(unittest.TestCase):
@@ -118,6 +135,12 @@ class Ownership(unittest.TestCase):
             result.stdout = owned + partial + "\n"
             self.reject()
 
+    def test_truncated_foreign_port(self):
+        result = self.inspect.return_value
+        result.stdout += "p44\nf6\nn[::1]:301"
+        self.owner.side_effect = lambda pid: 42 if pid == 43 else 99
+        self.reject()
+
     def test_empty_inventory_and_inspection_errors(self):
         result = self.inspect.return_value
         result.returncode, result.stdout = 1, ""
@@ -132,6 +155,8 @@ class Ownership(unittest.TestCase):
         client = self.socket.return_value.__enter__.return_value
         client.recv.return_value = b"ok"
         peer = self.mock("control.peer_pid", return_value=99)
+        self.owner.side_effect = lambda pid: pid
+        c.os.getsid.side_effect = lambda pid: pid
         for pid, greeting in ((99, self.run_id["run"]), (42, "old")):
             peer.return_value = pid
             for action in ("doctor", "stop"):

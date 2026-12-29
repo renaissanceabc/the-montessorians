@@ -37,6 +37,7 @@ def listeners():
     if result.returncode == 1 and not result.stdout and not result.stderr:
         return set()
     require(result.returncode == 0 and not result.stderr, "cannot verify TCP listeners")
+    require(result.stdout.endswith("\n"), "unterminated listener inventory")
     owners = set()
     pid = None
     complete = True

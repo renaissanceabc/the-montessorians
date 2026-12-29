@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
 set -eu
-cd "$(dirname "$0")"
+unset CDPATH
+cd -- "$(dirname "$0")"
 exec python3 -I control.py "${1:-}"
