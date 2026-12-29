@@ -37,9 +37,11 @@ const Values = ({ values }: { values: string[] }) => {
       ))}
     </span>
   );
+
   if (values.length <= INLINE_VALUES) {
     return chips;
   }
+
   return (
     <details className="group">
       <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-xs">
@@ -63,6 +65,7 @@ const Badge = ({ children, tone }: { children: string; tone: "required" | "muted
 
 const FieldRow = ({ field }: { field: Field }) => {
   const appliesTo = APPLIES_TO_LABEL[field.appliesTo];
+
   return (
     <li className="flex flex-col gap-1.5 border-black/7 py-3 not-last:border-b">
       <div className="flex flex-wrap items-center gap-1.5">

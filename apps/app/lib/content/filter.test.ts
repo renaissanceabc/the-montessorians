@@ -6,6 +6,7 @@ import type { ProfileKind, ProfileSummary } from "./types";
 
 const profile = (overrides: Partial<ProfileSummary> & { kind?: ProfileKind }): ProfileSummary => {
   const { kind = "alum", ...rest } = overrides;
+
   return {
     addedAt: "2025-01-01T00:00:00Z",
     affiliations: [],
@@ -36,6 +37,7 @@ const maria = profile({
   roles: ["founder"],
   slug: "maria",
 });
+
 const mario = profile({
   addedAt: "2026-01-01T00:00:00Z",
   kind: "contributor",
@@ -44,6 +46,7 @@ const mario = profile({
   roles: ["founder"],
   slug: "mario",
 });
+
 const lillard = profile({
   addedAt: "2026-06-01T00:00:00Z",
   affiliations: [{ organization: "university-of-virginia" }],
@@ -54,6 +57,7 @@ const lillard = profile({
   roles: ["researcher"],
   slug: "lillard",
 });
+
 const alum = profile({ addedAt: "2026-09-01T00:00:00Z", name: "Yo-Yo Ma", slug: "alum" });
 const all = [alum, lillard, mario, maria];
 
@@ -66,6 +70,7 @@ describe("filterAndSortProfiles", () => {
       roles: ["trainer"],
       slug: "both",
     });
+
     assert.deepEqual(
       filterAndSortProfiles([both], { kind: "alum" }).map((p) => p.slug),
       ["both"]
@@ -131,6 +136,7 @@ describe("filterAndSortProfiles", () => {
       slug: "cellist",
       tagline: "Cellist and composer",
     });
+
     assert.deepEqual(
       filterAndSortProfiles([cellist, maria], { search: "ma cellist" }).map((p) => p.slug),
       ["cellist"]
@@ -160,6 +166,7 @@ describe("filterAndSortProfiles", () => {
       tagline: "Cellist and composer",
       tags: [{ label: "Musician", slug: "musician" }],
     });
+
     assert.deepEqual(
       filterAndSortProfiles([cellist, alum], { search: "composer" }).map((p) => p.slug),
       ["cellist"]
@@ -183,6 +190,7 @@ describe("filterAndSortProfiles", () => {
       ],
       slug: "student",
     });
+
     for (const search of ["association montessori", "ami", "vereniging"]) {
       assert.deepEqual(
         filterAndSortProfiles([student, alum], { search }).map((p) => p.slug),
@@ -199,12 +207,14 @@ describe("filterAndSortProfiles", () => {
       slug: "tagged-old",
       tags: [{ label: "Lillard method", slug: "lillard-method" }],
     });
+
     const taggedNew = profile({
       addedAt: "2027-01-01T00:00:00Z",
       name: "Bea Teacher",
       slug: "tagged-new",
       tagline: "Studied with Lillard",
     });
+
     assert.deepEqual(
       filterAndSortProfiles([taggedOld, taggedNew, lillard], { search: "lillard" }).map(
         (p) => p.slug

@@ -9,6 +9,7 @@ test("a citation gives the heading, the id, and the permanent URI", () => {
     id: "tm0000067",
     permanentUrl: "https://www.themontessorians.xyz/id/tm0000067",
   });
+
   assert.equal(
     citation,
     "Montessori, Maria, 1870-1952. The Montessorians, tm0000067. https://www.themontessorians.xyz/id/tm0000067."

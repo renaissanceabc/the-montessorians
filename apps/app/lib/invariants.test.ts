@@ -84,6 +84,7 @@ describe("I1 TypeScript enums match the JSON Schemas", () => {
     ["related.relation", RELATIONS, items(profileSchema.properties.related, "relation")],
     ["organization type", ORGANIZATION_TYPES, orgSchema.properties.type.enum],
   ];
+
   for (const [name, ts, schema] of pairs) {
     test(name, () => assert.deepEqual([...ts].toSorted(), [...schema].toSorted()));
   }
@@ -116,6 +117,7 @@ test("I3 every vocabulary label equals toTitleCase(slug) (checked)", () => {
   const vocabulary = load(
     fs.readFileSync(path.join(ROOT, "data", "authority", "tags.yaml"), "utf-8")
   ) as { slug: string; label: string }[];
+
   for (const tag of vocabulary) {
     assert.equal(toTitleCase(tag.slug), tag.label, `tag ${tag.slug}`);
   }
@@ -124,12 +126,14 @@ test("I3 every vocabulary label equals toTitleCase(slug) (checked)", () => {
 // I4: every redirect lands on a page that exists, and none hides a live page.
 test("I4 generated redirects resolve and shadow no live page (checked)", () => {
   const profiles = getAllProfiles();
+
   const pages = new Set([
     ...profiles.map((p) => `/${p.slug}`),
     ...getAllOrganizations().map((o) => `/organizations/${o.slug}`),
     ...profiles.flatMap((p) => p.tags.map((t) => `/tags/${t.slug}`)),
     ...[...profiles, ...getAllOrganizations()].map((r) => `/data/${r.id}`),
   ]);
+
   for (const { source, destination } of redirects) {
     assert.ok(pages.has(destination), `${source} → ${destination}, which is not a page`);
     assert.ok(!pages.has(source), `${source} redirects away a live page`);
@@ -139,8 +143,10 @@ test("I4 generated redirects resolve and shadow no live page (checked)", () => {
 // I5: record dates are UTC, so string order is time order.
 test("I5 addedAt and record dates are UTC ISO strings (checked)", () => {
   const UTC_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
+
   for (const p of getAllProfiles()) {
     assert.match(p.addedAt, UTC_ISO, `${p.slug} addedAt`);
+
     for (const date of [p.recordDates?.created, p.recordDates?.modified].filter(Boolean)) {
       assert.match(String(date), UTC_ISO, `${p.slug} record date`);
     }
@@ -153,9 +159,11 @@ test("I5 for UTC ISO strings, string order is time order (property)", () => {
     min: new Date("1000-01-01T00:00:00.000Z"),
     noInvalidDate: true,
   });
+
   fcAssert(
     property(date, date, (a, b) => {
       const [x, y] = [a.toISOString(), b.toISOString()];
+
       return x < y === a.getTime() < b.getTime() && (x === y) === (a.getTime() === b.getTime());
     })
   );
@@ -164,11 +172,13 @@ test("I5 for UTC ISO strings, string order is time order (property)", () => {
 // I6: listing order depends only on the options, never on the input order.
 test("I6 filterAndSortProfiles is independent of input order (property over the dataset)", () => {
   const summaries = getProfileSummaries();
+
   const options = record({
     orderBy: constantFrom("latest", "alphabetical", "contributions", "trending" as const),
     search: option(constantFrom("ma", "montessori", "school", "a"), { nil: undefined }),
     sortBy: constantFrom("asc", "desc" as const),
   });
+
   const slugs = (list: typeof summaries) => list.map((p) => p.slug);
   fcAssert(
     property(
@@ -192,10 +202,12 @@ describe("I7 nameScore", () => {
     fcString({ unit: "grapheme" }),
     constantFrom("馬友友", "Lillard, Angeline Stoll", "José Martí")
   );
+
   test("is symmetric and within 0–100 (property)", () => {
     fcAssert(
       property(name, name, (a, b) => {
         const score = nameScore(a, b);
+
         return score === nameScore(b, a) && score >= 0 && score <= 100;
       }),
       { numRuns: 2000 }
@@ -231,12 +243,15 @@ test("I8 rate limiter allows at most `limit` per window (property)", () => {
         const limiter = createRateLimiter({ limit, windowMs });
         const allowed: number[] = [];
         let now = 0;
+
         for (const gap of gaps) {
           now += gap;
+
           if (limiter.check("ip", now).allowed) {
             allowed.push(now);
           }
         }
+
         return allowed.every(
           (t, i) => allowed.slice(i).filter((u) => u - t < windowMs).length <= limit
         );
@@ -253,22 +268,27 @@ test("I9 readBodyWithLimit returns the body iff it fits (property)", async () =>
       integer({ max: 200, min: 0 }),
       async (chunks, maxBytes) => {
         const total = chunks.reduce((n, c) => n + c.byteLength, 0);
+
         const body = new ReadableStream<Uint8Array>({
           start(controller) {
             for (const chunk of chunks) {
               controller.enqueue(chunk);
             }
+
             controller.close();
           },
         });
+
         // SAFETY: `duplex` is required for a streamed body but missing from the DOM RequestInit type.
         const request = new Request("https://example.com", {
           body,
           duplex: "half",
           method: "POST",
         } as RequestInit);
+
         try {
           const text = await readBodyWithLimit(request, maxBytes);
+
           return total <= maxBytes && text === new TextDecoder().decode(Buffer.concat(chunks));
         } catch {
           return total > maxBytes;
@@ -285,9 +305,11 @@ test("I10 csvCell is a lossless RFC 4180 field (property)", () => {
   fcAssert(
     property(text, (value) => {
       const cell = csvCell(value);
+
       if (cell.startsWith('"')) {
         return cell.endsWith('"') && cell.slice(1, -1).replaceAll('""', '"') === value;
       }
+
       return cell === value && !/[",\r\n]/u.test(cell);
     })
   );
@@ -301,6 +323,7 @@ test("I11 any window of n days features each of the n alumni once (property)", (
       const featured = new Set(
         Array.from({ length: n }, (_, i) => getDailyProfile(day(start + i))?.slug)
       );
+
       return featured.size === n;
     }),
     { numRuns: 20 }
@@ -315,11 +338,13 @@ describe("I12 submissions", () => {
   addFormats(ajv);
   const validateProfile = ajv.compile(profileSchema);
   const word = stringMatching(/^[A-Za-z][A-Za-z ]{1,20}$/u);
+
   // Units include whole fence lines, so a typed fence turns up often.
   const text = fcString({
     maxLength: 12,
     unit: constantFrom("a", "B", " ", "`", "@x", "\n", ".", "é", "#", "\n```\n", "\n  ````\n"),
   });
+
   const submission = record(
     {
       affiliations: array(record({ name: word, role: option(word, { nil: undefined }) }), {
@@ -362,9 +387,11 @@ describe("I12 submissions", () => {
     fcAssert(
       property(submission, (input) => {
         const parsed = submissionSchema.safeParse(input);
+
         if (!parsed.success) {
           return;
         }
+
         const yaml = submissionToYaml(parsed.data).replace("id: #", "id: tm0000001 #");
         const ok = validateProfile(load(yaml));
         assert.ok(ok, `${JSON.stringify(validateProfile.errors)}\n${yaml}`);
@@ -378,15 +405,19 @@ describe("I12 submissions", () => {
     fcAssert(
       property(submission, (input) => {
         const parsed = submissionSchema.safeParse(input);
+
         if (!parsed.success) {
           return;
         }
+
         const yaml = submissionToYaml(parsed.data).trimEnd();
         const fence = fenceFor(yaml);
         const lines = issueBody(parsed.data).split("\n");
         const open = lines.indexOf(`${fence}yaml`);
+
         const closes = (line: string) =>
           new RegExp(`^ {0,3}\`{${fence.length},}\\s*$`, "u").test(line);
+
         const close = lines.findIndex((line, i) => i > open && closes(line));
         assert.equal(lines.slice(open + 1, close).join("\n"), yaml);
       })
@@ -401,6 +432,7 @@ describe("I12 submissions", () => {
       tagline: "Engineer",
       tags: ["educator"],
     };
+
     for (const url of [`${"javascript"}:alert(1)`, "data:text/html,hi", "ftp://example.com"]) {
       assert.equal(
         submissionSchema.safeParse({ ...base, links: [{ type: "website", url }] }).success,

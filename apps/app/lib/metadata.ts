@@ -24,16 +24,19 @@ const isMetadataTree = (value: MetadataNode): value is MetadataTree =>
 /** Recursively merge `source` into `target` (plain objects deep-merged, everything else overwritten). */
 const deepMerge = (target: MetadataTree, source: MetadataTree): MetadataTree => {
   const output = { ...target };
+
   for (const [key, sourceValue] of Object.entries(source)) {
     if (sourceValue === undefined) {
       continue;
     }
+
     const targetValue = output[key];
     output[key] =
       isMetadataTree(targetValue) && isMetadataTree(sourceValue)
         ? deepMerge(targetValue, sourceValue)
         : sourceValue;
   }
+
   return output;
 };
 
@@ -44,6 +47,7 @@ type MetadataGenerator = Omit<Metadata, "description" | "title"> & {
 };
 
 const applicationName = "The Montessorians";
+
 const author: Metadata["authors"] = [
   {
     name: "Karel Vuong",
@@ -54,6 +58,7 @@ const author: Metadata["authors"] = [
     url: "https://x.com/samjvuong",
   },
 ];
+
 const creator = "Renaissance";
 const publisher = "Renaissance";
 const twitterHandle = "@renaissanceabc";
@@ -75,6 +80,7 @@ export const createMetadata = ({
 }: MetadataGenerator): Metadata => {
   const parsedTitle = `${title} | ${applicationName}`;
   const ogImage = image ?? `${siteUrl}/og.png`;
+
   const defaultMetadata: Metadata = {
     // Pages that set their own `alternates` keep this: the merge below is deep.
     alternates: feedAlternates,

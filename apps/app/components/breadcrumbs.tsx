@@ -17,6 +17,7 @@ const lastLinked = (items: Crumb[]): Crumb | null => {
       return items[i];
     }
   }
+
   return null;
 };
 
@@ -35,6 +36,7 @@ export const Breadcrumbs = ({
   className?: string;
 }) => {
   const parent = lastLinked(items);
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",

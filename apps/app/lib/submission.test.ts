@@ -65,6 +65,7 @@ describe("submission", () => {
       kinds: ["alum", "contributor"],
       roles: ["trainer"],
     });
+
     // SAFETY: submissionToYaml always renders a mapping of plain YAML values.
     const doc = load(submissionToYaml(parsed)) as YamlMap;
     assert.deepEqual(doc.kind, ["alum", "contributor"]);
@@ -92,6 +93,7 @@ describe("githubSubmissionUrl", () => {
         sources: [{ note: undefined, type: "article", url: "https://example.com/jane" }],
       })
     );
+
     assert.equal(url.searchParams.get("template"), "01_profile_request.yml");
     assert.equal(url.searchParams.get("kind"), "Both");
     assert.equal(url.searchParams.get("roles"), "researcher, author");

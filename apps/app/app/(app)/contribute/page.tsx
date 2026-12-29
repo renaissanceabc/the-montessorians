@@ -43,4 +43,5 @@ const Contribute = () => (
     />
   </Container>
 );
+
 export default Contribute;

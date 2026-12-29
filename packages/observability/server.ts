@@ -8,6 +8,7 @@ export const initializeSentry = (axiom: boolean): ReturnType<typeof init> =>
   init({
     beforeSend(event) {
       const active = trace.getActiveSpan()?.spanContext();
+
       return errorEvent(event, active && isSpanContextValid(active) ? active.traceId : undefined);
     },
     dsn: keys().NEXT_PUBLIC_SENTRY_DSN,

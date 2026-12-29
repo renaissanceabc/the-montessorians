@@ -17,8 +17,10 @@ export interface GitHubAppConfig {
 
 /** GitHub rejects a JWT that lives longer than 10 minutes. */
 const JWT_LIFETIME_S = 9 * 60;
+
 /** Backdated to allow for clock drift between us and GitHub. */
 const JWT_BACKDATE_S = 60;
+
 /** Refresh this long before GitHub's expiry so a request never carries a dead token. */
 const TOKEN_REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
@@ -27,18 +29,21 @@ const ESCAPED_NEWLINE = /\\n/gu;
 const base64url = (input: Buffer | string): string => Buffer.from(input).toString("base64url");
 
 /** Env values often arrive with the PEM's newlines escaped as `\n`. */
-const normalizePem = (pem: string): string => pem.replace(ESCAPED_NEWLINE, "\n").trim();
+const normalizePem = (pem: string): string => pem.replaceAll(ESCAPED_NEWLINE, "\n").trim();
 
 /** RS256 JWT with the app's client ID (or numeric app ID) as issuer. */
 export const createAppJwt = (appId: string, privateKey: string, nowMs = Date.now()): string => {
   const now = Math.floor(nowMs / 1000);
   const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+
   const payload = base64url(
     JSON.stringify({ exp: now + JWT_LIFETIME_S, iat: now - JWT_BACKDATE_S, iss: appId })
   );
+
   const signer = createSign("RSA-SHA256");
   signer.update(`${header}.${payload}`);
   const signature = base64url(signer.sign(createPrivateKey(normalizePem(privateKey))));
+
   return `${header}.${payload}.${signature}`;
 };
 
@@ -48,9 +53,11 @@ export const gitHubAppConfig = (): GitHubAppConfig | null => {
   const appId = process.env.GITHUB_APP_ID;
   const installationId = process.env.GITHUB_APP_INSTALLATION_ID;
   const privateKey = process.env.GITHUB_APP_PRIVATE_KEY;
+
   if (!(appId && installationId && privateKey)) {
     return null;
   }
+
   return { appId, installationId, privateKey };
 };
 
@@ -72,6 +79,7 @@ export const getInstallationToken = async (
   }
 
   const jwt = createAppJwt(config.appId, config.privateKey, nowMs);
+
   const response = await fetchImpl(
     `https://api.github.com/app/installations/${config.installationId}/access_tokens`,
     {
@@ -83,6 +91,7 @@ export const getInstallationToken = async (
       method: "POST",
     }
   );
+
   if (!response.ok) {
     throw new Error(`GitHub App token request failed with status ${response.status}`);
   }
@@ -90,5 +99,6 @@ export const getInstallationToken = async (
   // SAFETY: a 2xx from the access_tokens endpoint returns token and expires_at.
   const data = (await response.json()) as { expires_at: string; token: string };
   cached = { expiresAt: Date.parse(data.expires_at), token: data.token };
+
   return data.token;
 };

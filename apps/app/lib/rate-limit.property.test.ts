@@ -34,6 +34,7 @@ test("the limiter matches a sliding-window model, key by key", () => {
         const limiter = createRateLimiter({ limit, windowMs });
         const allowedAt = new Map<string, number[]>();
         let clock = 0;
+
         for (const { gap, key } of requests) {
           clock += gap;
           const now = clock;
@@ -41,6 +42,7 @@ test("the limiter matches a sliding-window model, key by key", () => {
           const expected = recent.length < limit;
           const result = limiter.check(key, now);
           assert.equal(result.allowed, expected);
+
           if (expected) {
             recent.push(now);
             assert.equal(result.remaining, limit - recent.length);
@@ -52,6 +54,7 @@ test("the limiter matches a sliding-window model, key by key", () => {
             assert.ok(result.retryAfter * 1000 >= recent[0] + windowMs - now);
             assert.ok(result.retryAfter <= Math.ceil(windowMs / 1000));
           }
+
           allowedAt.set(key, recent);
         }
       }
@@ -67,6 +70,7 @@ const requestWith = (chunks: Uint8Array[], contentLength?: string) =>
         for (const chunk of chunks) {
           controller.enqueue(chunk);
         }
+
         controller.close();
       },
     }),
@@ -89,13 +93,16 @@ test("bodies up to the cap are read in full; anything over it is refused, even w
         const chunks = parts.map((p) => encoder.encode(p));
         const size = chunks.reduce((n, c) => n + c.byteLength, 0);
         const maxBytes = Math.max(0, size + slack);
+
         const contentLength = {
           honest: String(size),
           missing: undefined,
           "over-cap": String(maxBytes + 1),
           zero: "0",
         }[header];
+
         const read = readBodyWithLimit(requestWith(chunks, contentLength), maxBytes);
+
         // A declared length over the cap is refused before reading.
         if (size <= maxBytes && header !== "over-cap") {
           assert.equal(await read, parts.join(""));

@@ -48,20 +48,27 @@ export type ResolvedId =
 /** Resolve a permanent id to its live record, following merges. */
 export const resolveId = (id: string, depth = 0): ResolvedId | null => {
   const profile = getProfileById(id);
+
   if (profile) {
     return { kind: "person", profile };
   }
+
   const organization = getOrganizationById(id);
+
   if (organization) {
     return { kind: "organization", organization };
   }
+
   const change = getChangeForId(id);
+
   if (change?.action === "merged" && change.replacedBy && depth < 5) {
     return { change, kind: "merged", target: resolveId(change.replacedBy, depth + 1) };
   }
+
   if (change?.action === "withdrawn") {
     return { change, kind: "withdrawn" };
   }
+
   return null;
 };
 
@@ -70,16 +77,20 @@ export const pathForResolved = (resolved: ResolvedId | null): string | null => {
   if (!resolved) {
     return null;
   }
+
   switch (resolved.kind) {
     case "person": {
       return `/${resolved.profile.slug}`;
     }
+
     case "organization": {
       return `/organizations/${resolved.organization.slug}`;
     }
+
     case "merged": {
       return pathForResolved(resolved.target);
     }
+
     default: {
       return null;
     }
@@ -114,24 +125,31 @@ export const identifierUrl = (scheme: IdentifierScheme, value: string): string =
     case "lcnaf": {
       return `http://id.loc.gov/authorities/names/${value}`;
     }
+
     case "viaf": {
       return `https://viaf.org/viaf/${value}`;
     }
+
     case "wikidata": {
       return `http://www.wikidata.org/entity/${value}`;
     }
+
     case "orcid": {
       return `https://orcid.org/${value}`;
     }
+
     case "isni": {
       return `https://isni.org/isni/${value}`;
     }
+
     case "snac": {
       return `https://snaccooperative.org/ark:/99166/${value}`;
     }
+
     case "ror": {
       return `https://ror.org/${value}`;
     }
+
     default: {
       return value;
     }
@@ -156,12 +174,15 @@ export const contributionUrl = (c: Profile["contributions"][number]): string | n
   if (c.doi) {
     return `https://doi.org/${c.doi}`;
   }
+
   if (c.url) {
     return c.url;
   }
+
   if (c.isbn) {
     return `https://openlibrary.org/isbn/${c.isbn}`;
   }
+
   return null;
 };
 
@@ -172,12 +193,15 @@ export const contributionHost = (c: Profile["contributions"][number]): string | 
   if (c.doi) {
     return "doi.org";
   }
+
   if (c.url) {
     return URL.parse(c.url)?.hostname.replace(WWW_REGEX, "") || null;
   }
+
   if (c.isbn) {
     return "openlibrary.org";
   }
+
   return null;
 };
 
@@ -224,6 +248,7 @@ const IDENTITY_LINK_TYPES = new Set<ProfileLink["type"]>([
 /** A reference to an organization record, typed so it stands alone. */
 const organizationRefNode = (slug: string) => {
   const org = getOrganizationBySlug(slug);
+
   return org
     ? { "@id": idUrl(org.id), "@type": SCHEMA_ORGANIZATION_TYPES[org.type], name: org.name }
     : { "@type": "Organization", name: slug };
@@ -234,12 +259,15 @@ const venueNode = (c: Contribution) => {
   if (!c.venue) {
     return {};
   }
+
   if (c.type === "article") {
     return { isPartOf: { "@type": "Periodical", name: c.venue } };
   }
+
   if (c.type === "chapter") {
     return { isPartOf: { "@type": "Book", name: c.venue } };
   }
+
   return { publisher: { "@type": "Organization", name: c.venue } };
 };
 
@@ -306,9 +334,11 @@ const skosLabels = (authorized: string | null | undefined, variants: string[]) =
 /** schema.org JSON-LD for an organization. */
 export const organizationJsonLd = (org: Organization) => {
   const url = `${siteUrl}/organizations/${org.slug}`;
+
   const variants = [org.shortName, ...(org.nameVariants ?? [])].filter((n): n is string =>
     Boolean(n)
   );
+
   return {
     "@context": "https://schema.org",
     "@id": idUrl(org.id),
@@ -335,6 +365,7 @@ export const organizationJsonLd = (org: Organization) => {
 export const personJsonLd = (profile: Profile) => {
   const url = `${siteUrl}/${profile.slug}`;
   const aboutPages = profile.links.filter((l) => !IDENTITY_LINK_TYPES.has(l.type));
+
   return {
     "@context": "https://schema.org",
     "@id": idUrl(profile.id),

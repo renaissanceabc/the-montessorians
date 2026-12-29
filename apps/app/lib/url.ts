@@ -11,6 +11,7 @@ export const addUtmParamsToUrl = (
   url.searchParams.set("utm_source", params.source);
   url.searchParams.set("utm_medium", params.medium);
   url.searchParams.set("utm_campaign", params.campaign);
+
   return url.toString();
 };
 
@@ -63,6 +64,7 @@ export const getShareUrl = (
   });
 
   const params = config.buildParams(decoratedUrl, shareText);
+
   return `${config.baseUrl}?${params}`;
 };
 
@@ -74,11 +76,13 @@ export const githubIssueUrl = (
   fields: Record<string, string | undefined>
 ): string => {
   const params = new URLSearchParams({ template });
+
   for (const [key, value] of Object.entries(fields)) {
     if (value) {
       params.set(key, value);
     }
   }
+
   return `${REPO_URL}/issues/new?${params.toString()}`;
 };
 

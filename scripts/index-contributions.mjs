@@ -50,6 +50,7 @@ const WHITESPACE_REGEX = /\s+/gu;
 const COMMA_SEPARATOR_REGEX = /,\s*/u;
 const ISBN_PREFIX_REGEX = /^ISBN-/u;
 const ISBN_REGEX = /^(?:97[89])?\d{9}[\dX]$/u;
+
 // oxlint-disable-next-line eslint/no-control-regex -- stripping control characters is the point
 const CONTROL_CHARS_REGEX = /[\u0000-\u001F\u007F-\u009F]/gu;
 const LINE_START_REGEX = /^/gmu;
@@ -61,13 +62,16 @@ const peopleDir = path.join(ROOT, "data", "people");
 const args = process.argv.slice(2);
 const flags = new Set(args.filter((a) => a.startsWith("--")));
 const slugs = args.filter((a) => !a.startsWith("--"));
+
 // Optional contact address for the APIs' polite pools. Unset by default; only
 // ever read from the environment, never from the command line or the data.
 const contact = process.env.INDEXER_CONTACT_EMAIL || "";
+
 const USER_AGENT =
   "the-montessorians-indexer (+https://github.com/renaissanceabc/the-montessorians)";
 
 const TOPIC = /montessori/iu;
+
 const SKIP_OPENALEX_TYPES = new Set([
   "paratext",
   "erratum",
@@ -79,6 +83,7 @@ const SKIP_OPENALEX_TYPES = new Set([
   "editorial",
   "letter",
 ]);
+
 const TYPE_MAP = {
   article: "article",
   book: "book",
@@ -100,19 +105,24 @@ const getJson = async (url) => {
     const res = await fetch(url, {
       headers: { Accept: "application/json", "User-Agent": USER_AGENT },
     });
+
     if (res.ok) {
       return res.json();
     }
+
     if (res.status === 404) {
       return null;
     }
+
     if (res.status === 429 || res.status >= 500) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- deliberate backoff before the next retry
       await sleep(1000 * (attempt + 1));
       continue;
     }
+
     throw new Error(`${res.status} ${res.statusText} for ${url}`);
   }
+
   throw new Error(`Gave up on ${url}`);
 };
 
@@ -132,20 +142,24 @@ const normalize = (s) =>
 // Too short a main title ("Montessori: ...") would match unrelated works.
 const shortTitle = (s) => {
   const mainTitle = normalize(String(s ?? "").split(SUBTITLE_SEPARATOR_REGEX)[0]);
+
   return mainTitle.split(" ").length >= 3 ? mainTitle : normalize(s);
 };
 
 // "Angeline S. Lillard" and "Angeline Stoll Lillard" both become "angeline lillard".
 const nameKey = (s) => {
   const parts = normalize(s).split(" ").filter(Boolean);
+
   return parts.length < 2 ? parts.join(" ") : `${parts[0]} ${parts.at(-1)}`;
 };
 
 const loadProfile = (slug) => {
   const file = path.join(peopleDir, `${slug}.yaml`);
+
   if (!fs.existsSync(file)) {
     throw new Error(`No profile at data/people/${slug}.yaml`);
   }
+
   return load(fs.readFileSync(file, "utf-8"));
 };
 
@@ -165,26 +179,32 @@ const contributorSlugs = () =>
 const openAlexAuthors = async (profile) => {
   const found = new Map();
   const orcid = profile.identifiers?.orcid;
+
   if (orcid) {
     const data = await getJson(
       withMailto(`https://api.openalex.org/authors?filter=orcid:${orcid}`)
     );
+
     for (const a of data?.results ?? []) {
       found.set(a.id, { id: a.id, match: "orcid", name: a.display_name });
     }
   }
+
   const names = [profile.name, ...(profile.name_variants ?? [])];
   const keys = new Set(names.map(nameKey));
   const exact = new Set(names.map(normalize));
+
   for (const name of names) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- one request at a time, to stay within the API's rate limit
     const data = await getJson(
       withMailto(`https://api.openalex.org/authors?search=${encodeURIComponent(name)}&per_page=25`)
     );
+
     for (const a of data?.results ?? []) {
       if (found.has(a.id)) {
         continue;
       }
+
       // Without an ORCID the name is all we have, so only keep author records
       // whose display name is the person's name (or a variant) word for word,
       // or whose first and last names match and that have an ORCID-less record.
@@ -195,6 +215,7 @@ const openAlexAuthors = async (profile) => {
       }
     }
   }
+
   return [...found.values()];
 };
 
@@ -202,6 +223,7 @@ const abstractText = (inverted) => {
   if (!inverted) {
     return "";
   }
+
   return Object.keys(inverted).join(" ");
 };
 
@@ -210,11 +232,15 @@ const openAlexCandidate = (w, author, shortId, anyTopic) => {
   if (SKIP_OPENALEX_TYPES.has(w.type) || !w.title) {
     return null;
   }
+
   const text = `${w.title} ${abstractText(w.abstract_inverted_index)}`;
+
   if (!(anyTopic || TOPIC.test(text))) {
     return null;
   }
+
   const source = w.primary_location?.source;
+
   return {
     authors: w.authorships?.map((a) => a.author?.display_name).filter(Boolean),
     doi: w.doi ? w.doi.replace(DOI_URL_PREFIX_REGEX, "") : undefined,
@@ -233,6 +259,7 @@ const openAlexAuthorWorks = async (author, anyTopic) => {
   const shortId = author.id.split("/").pop();
   const topic = anyTopic ? "" : ",title_and_abstract.search:montessori";
   let cursor = "*";
+
   while (cursor) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- cursor pagination: each page needs the previous page's cursor
     const data = await getJson(
@@ -241,26 +268,33 @@ const openAlexAuthorWorks = async (author, anyTopic) => {
           "&select=id,doi,title,publication_year,type,primary_location,authorships,abstract_inverted_index"
       )
     );
+
     for (const w of data?.results ?? []) {
       const candidate = openAlexCandidate(w, author, shortId, anyTopic);
+
       if (candidate) {
         works.push(candidate);
       }
     }
+
     cursor = data?.meta?.next_cursor ?? null;
+
     if ((data?.results ?? []).length === 0) {
       cursor = null;
     }
   }
+
   return works;
 };
 
 const openAlexWorks = async (authors, anyTopic) => {
   const works = [];
+
   for (const author of authors) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- one author at a time, to stay within the API's rate limit
     works.push(...(await openAlexAuthorWorks(author, anyTopic)));
   }
+
   return works;
 };
 
@@ -270,6 +304,7 @@ const crossrefToCandidate = (m, from) => {
   const title = [m.title?.[0], m.subtitle?.[0]].filter(Boolean).join(": ");
   const year = (m.issued ?? m.published ?? m["published-print"])?.["date-parts"]?.[0]?.[0];
   const book = m.type === "book" || m.type === "monograph" || m.type === "edited-book";
+
   return {
     authors: (m.author ?? [])
       .map((a) => [a.given, a.family].filter(Boolean).join(" ") || a.name)
@@ -286,6 +321,7 @@ const crossrefToCandidate = (m, from) => {
 const crossrefByOrcid = async (orcid, anyTopic) => {
   const out = [];
   let cursor = "*";
+
   while (cursor) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- cursor pagination: each page needs the previous page's cursor
     const data = await getJson(
@@ -293,15 +329,20 @@ const crossrefByOrcid = async (orcid, anyTopic) => {
         `https://api.crossref.org/works?filter=orcid:${orcid}&rows=200&cursor=${encodeURIComponent(cursor)}`
       )
     );
+
     const items = data?.message?.items ?? [];
+
     for (const m of items) {
       const text = `${m.title?.[0] ?? ""} ${m.subtitle?.[0] ?? ""} ${m.abstract ?? ""}`;
+
       if (anyTopic || TOPIC.test(text)) {
         out.push(crossrefToCandidate(m, `crossref (orcid ${orcid})`));
       }
     }
+
     cursor = items.length ? data.message["next-cursor"] : null;
   }
+
   return out;
 };
 
@@ -309,6 +350,7 @@ const crossrefWork = async (doi) => {
   const data = await getJson(
     withMailto(`https://api.crossref.org/works/${encodeURIComponent(doi)}`)
   );
+
   return data?.message ?? null;
 };
 
@@ -319,24 +361,31 @@ const openLibraryBooks = async (profile, anyTopic) => {
   const names = [profile.name, ...(profile.name_variants ?? [])];
   const keys = new Set(names.map(nameKey));
   const seen = new Set();
+
   for (const name of names) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- one request at a time, to stay within the API's rate limit
     const data = await getJson(
       `https://openlibrary.org/search.json?author=${encodeURIComponent(name)}&limit=200` +
         "&fields=key,title,subtitle,first_publish_year,author_name,subject,language,publisher,edition_count"
     );
+
     for (const d of data?.docs ?? []) {
       if (seen.has(d.key)) {
         continue;
       }
+
       seen.add(d.key);
+
       if (!(d.author_name ?? []).some((a) => keys.has(nameKey(a)))) {
         continue;
       }
+
       const text = `${d.title} ${d.subtitle ?? ""} ${(d.subject ?? []).join(" ")}`;
+
       if (!(anyTopic || TOPIC.test(text))) {
         continue;
       }
+
       out.push({
         authors: d.author_name,
         from: `openlibrary ${d.key} (${d.edition_count ?? "?"} editions; languages: ${(d.language ?? []).join(", ") || "?"})`,
@@ -349,6 +398,7 @@ const openLibraryBooks = async (profile, anyTopic) => {
       });
     }
   }
+
   return out;
 };
 
@@ -365,6 +415,7 @@ const decodeEntities = (s) =>
 // "Angeline Stoll Lillard" -> "Lillard, Angeline", the form ERIC indexes.
 const invertName = (s) => {
   const parts = String(s).trim().split(WHITESPACE_REGEX);
+
   return parts.length < 2 ? s : `${parts.at(-1)}, ${parts[0]}`;
 };
 
@@ -372,9 +423,11 @@ const ericType = (kinds) => {
   if (kinds.includes("Journal Articles")) {
     return "article";
   }
+
   if (kinds.includes("Books")) {
     return "book";
   }
+
   return "other";
 };
 
@@ -384,17 +437,23 @@ const ericCandidate = (d, keys, anyTopic) => {
   const authors = (d.author ?? []).map((a) =>
     a.split(COMMA_SEPARATOR_REGEX).toReversed().join(" ")
   );
+
   if (!authors.some((a) => keys.has(nameKey(a)))) {
     return null;
   }
+
   const text = `${d.title} ${d.description ?? ""} ${(d.subject ?? []).join(" ")} ${d.source ?? ""}`;
+
   if (!(anyTopic || TOPIC.test(text))) {
     return null;
   }
+
   const kinds = d.publicationtype ?? [];
+
   const isbn = (d.isbn ?? [])
     .map((i) => i.replace(ISBN_PREFIX_REGEX, "").replaceAll("-", ""))
     .find(Boolean);
+
   return {
     authors,
     from: `eric ${d.id} (${kinds.join(", ")})`,
@@ -412,23 +471,28 @@ const ericRecords = async (profile, anyTopic) => {
   const names = [profile.name, ...(profile.name_variants ?? [])];
   const keys = new Set(names.map(nameKey));
   const seen = new Set();
+
   for (const query of new Set(names.map(invertName))) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- one request at a time, to stay within the API's rate limit
     const data = await getJson(
       `https://api.ies.ed.gov/eric/?search=${encodeURIComponent(`author:"${query}"`)}&format=json&rows=200` +
         "&fields=id,title,author,publicationdateyear,source,publicationtype,isbn,description,subject"
     );
+
     for (const d of data?.response?.docs ?? []) {
       if (seen.has(d.id)) {
         continue;
       }
+
       seen.add(d.id);
       const candidate = ericCandidate(d, keys, anyTopic);
+
       if (candidate) {
         out.push(candidate);
       }
     }
   }
+
   return out;
 };
 
@@ -443,16 +507,20 @@ const existingKeys = (profile) => {
   const dois = new Set();
   const isbns = new Set();
   const titles = new Set();
+
   for (const c of profile.contributions ?? []) {
     if (c.doi) {
       dois.add(c.doi.toLowerCase());
     }
+
     if (c.isbn) {
       isbns.add(c.isbn);
     }
+
     titles.add(normalize(c.title));
     titles.add(shortTitle(c.title));
   }
+
   return { dois, isbns, titles };
 };
 
@@ -460,6 +528,7 @@ const existingKeys = (profile) => {
 const foldOupParts = (found) => {
   for (const c of found) {
     const part = c.doi?.match(OUP_PART);
+
     if (part) {
       Object.assign(c, {
         doi: `${part.groups.stem}.001.0001`,
@@ -479,28 +548,35 @@ const foldOupParts = (found) => {
 const mergeByDoi = async (found) => {
   const byDoi = new Map();
   const rest = [];
+
   for (const c of found) {
     if (!c.doi) {
       rest.push(c);
       continue;
     }
+
     const key = c.doi.toLowerCase();
+
     if (byDoi.has(key)) {
       byDoi.get(key).from += `; ${c.from}`;
       continue;
     }
+
     byDoi.set(key, c);
   }
+
   for (const [key, c] of byDoi) {
     if (!c.from.includes("crossref")) {
       // oxlint-disable-next-line eslint/no-await-in-loop -- one request at a time, to stay within the API's rate limit
       const m = await crossrefWork(key);
+
       if (m) {
         const cr = crossrefToCandidate(m, c.from);
         byDoi.set(key, { ...cr, type: cr.type === "other" ? c.type : cr.type });
       }
     }
   }
+
   return [...byDoi.values(), ...rest];
 };
 
@@ -518,23 +594,29 @@ const dedupe = (profile, merged) => {
   const existing = existingKeys(profile);
   const seenTitles = new Map();
   const candidates = [];
+
   // Within a year, records with a DOI win the title dedupe over those without.
   const ordered = merged.toSorted(
     (a, b) => (a.year ?? 9999) - (b.year ?? 9999) || Number(Boolean(b.doi)) - Number(Boolean(a.doi))
   );
+
   for (const c of ordered) {
     if (alreadyListed(existing, c)) {
       continue;
     }
+
     const t = normalize(c.title);
+
     if (seenTitles.has(t)) {
       const kept = seenTitles.get(t);
       kept.from += `; also ${c.from}${c.year === kept.year ? "" : ` [${c.year}]`}`;
       continue;
     }
+
     seenTitles.set(t, c);
     candidates.push(c);
   }
+
   return candidates;
 };
 
@@ -542,6 +624,7 @@ const candidatesFor = async (slug) => {
   const profile = loadProfile(slug);
   const anyTopic = flags.has("--any-topic") || slug === "maria-montessori";
   const orcid = profile.identifiers?.orcid;
+
   // Each source is a different API, so they run side by side; requests to any
   // one API still go one at a time. Results keep the same order as before.
   const [{ authors, works }, crossref, books, eric] = await Promise.all([
@@ -553,9 +636,11 @@ const candidatesFor = async (slug) => {
     openLibraryBooks(profile, anyTopic),
     ericRecords(profile, anyTopic),
   ]);
+
   const found = [...works, ...crossref, ...books, ...eric];
   foldOupParts(found);
   const merged = await mergeByDoi(found);
+
   return { authors, candidates: dedupe(profile, merged), profile };
 };
 
@@ -569,26 +654,32 @@ const clean = (s) =>
 
 const toYaml = (c) => {
   const entry = { title: clean(c.title), type: c.type };
+
   for (const key of ["year", "venue", "doi", "isbn", "url"]) {
     if (c[key] !== undefined && c[key] !== "") {
       entry[key] = clean(c[key]);
     }
   }
+
   if ((c.authors ?? []).length > 1) {
     entry.authors = c.authors.map(clean);
   }
+
   const body = dump([entry], { lineWidth: 120, quotingType: '"' }).trimEnd();
+
   return `  # from ${c.from}\n${body.replaceAll(LINE_START_REGEX, "  ")}`;
 };
 
 const main = async () => {
   const targets = flags.has("--all") ? contributorSlugs() : slugs;
+
   if (targets.length === 0) {
     console.error(
       "Usage: bun run contributions:index -- <slug> [<slug> ...] | --all [--any-topic]"
     );
     process.exit(1);
   }
+
   for (const slug of targets) {
     // oxlint-disable-next-line eslint/no-await-in-loop -- one profile at a time: keeps API traffic polite and the output in order
     const { profile, authors, candidates } = await candidatesFor(slug);
@@ -596,16 +687,20 @@ const main = async () => {
     console.log(
       `# ${(profile.contributions ?? []).length} existing contributions, ${candidates.length} candidates`
     );
+
     for (const a of authors) {
       console.log(`# OpenAlex author ${a.id} "${a.name}" (${a.match})`);
     }
+
     console.log(
       "# Review each candidate against its record before adding it. Nothing has been written."
     );
     console.log("contributions:");
+
     for (const c of candidates) {
       console.log(toYaml(c));
     }
+
     console.log();
   }
 };

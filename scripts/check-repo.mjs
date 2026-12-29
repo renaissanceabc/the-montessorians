@@ -42,9 +42,12 @@ const SHA_PIN_REGEX = /^[^@\s]+@[0-9a-f]{40}$/u;
 const VERSION_COMMENT_REGEX = /#\s*v\d+(?:\.\d+){0,2}\b/u;
 const USES_LINE_REGEX = /^\s*-?\s*uses:\s*(?<ref>\S+)(?<rest>.*)$/u;
 const EMAIL_REGEX = /[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}/giu;
+
 const ALLOWED_EMAIL_REGEX =
   /(?:noreply|no-reply)@|@(?:example\.(?:com|org|net)|users\.noreply\.github\.com)$/iu;
+
 const SCHEMA_ITEM_REGEX = /^(?<name>[A-Z][A-Z0-9_]*)=(?<value>.*)$/u;
+
 // A schema item may point at another variable or call a Varlock function, never hold a literal.
 const SCHEMA_REFERENCE_REGEX = /^(?:\$[A-Z_][A-Z0-9_]*|[a-z][A-Za-z]*\(.*\))$/u;
 
@@ -53,8 +56,10 @@ const SCHEMA_REFERENCE_REGEX = /^(?:\$[A-Z_][A-Z0-9_]*|[a-z][A-Za-z]*\(.*\))$/u;
 const VALUE = "\uFFFC";
 const OMITTED = "\uFFFD";
 const BREAK = "\0";
+
 // Quotations and code are not the site's prose.
 const NOT_PROSE_TAGS = new Set(["blockquote", "cite", "code", "pre", "q"]);
+
 const BLOCK_TAGS = new Set(
   (
     "address article aside blockquote br dd div dl dt figcaption figure footer form " +
@@ -62,24 +67,31 @@ const BLOCK_TAGS = new Set(
     "thead tr ul"
   ).split(" ")
 );
+
 // What can stand at either end of a range: a number, an interpolation or a month.
 const MONTH =
   "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|" +
   "Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\b\\.?";
+
 const RANGE_END = `[\\uFFFC\\d]|${MONTH}`;
+
 const RANGE_DASH_REGEX = new RegExp(
   `(?<=(?:${RANGE_END})\\s*)–(?=\\s*(?:${RANGE_END}|present\\b))`,
   "gu"
 );
+
 const EM_OR_SPACED_EN_DASH_REGEX = /[—―]|(?<=\s)–|–(?=\s)/u;
+
 // Needs text (or the single space of a separator like " - ") before it on the same line,
 // which leaves markdown list markers alone.
 const SPACED_HYPHEN_REGEX = /(?<=^[ \t]|[^\s][ \t]+)-{1,2}(?=\s|$)/u;
 const CSS_MATH_REGEX = /\b(?:calc|clamp|max|min)\(/u;
 const DASH_REGEX = /[—―–-]/gu;
 const WRITTEN_DASH_REGEX = /[—―–-]|&(?:[mn]dash|#821[12]|#x201[34]);|\\u201[345]/giu;
+
 // A string that is only a dash marks an empty value.
 const EMPTY_VALUE_REGEX = /^[—–-]$/u;
+
 const ENTITIES = [
   [/&(?:mdash|#8212|#x2014);/giu, "—"],
   [/&(?:ndash|#8211|#x2013);/giu, "–"],
@@ -88,9 +100,11 @@ const ENTITIES = [
 
 const decodeDashEntities = (text) => {
   let result = text;
+
   for (const [entity, character] of ENTITIES) {
     result = result.replace(entity, character);
   }
+
   return result;
 };
 
@@ -99,6 +113,7 @@ const fail = (where, message) => problems.push(`${where}: ${message}`);
 
 const read = (relative) => fs.readFileSync(path.join(ROOT, relative), "utf-8");
 const exists = (relative) => fs.existsSync(path.join(ROOT, relative));
+
 const trackedFiles = () =>
   execFileSync("git", ["ls-files", "-z"], { cwd: ROOT, encoding: "utf-8" })
     .split("\0")
@@ -115,42 +130,52 @@ export const isSentenceCase = (name) => {
   const [first, ...rest] = name.split(" ");
   const acronyms = new Set(ACRONYMS.values());
   const firstOk = acronyms.has(first) || /^[A-Z][a-z0-9]*$/u.test(first ?? "");
+
   return firstOk && rest.every((word) => acronyms.has(word) || /^[a-z0-9]+$/u.test(word));
 };
 
 const checkWorkflows = () => {
   const dir = ".github/workflows";
   const jobNames = new Set();
+
   for (const file of fs.readdirSync(path.join(ROOT, dir)).toSorted()) {
     const where = `${dir}/${file}`;
+
     if (!file.endsWith(".yml")) {
       fail(where, "workflows use the .yml extension");
       continue;
     }
+
     if (!KEBAB_REGEX.test(file.slice(0, -4))) {
       fail(where, "workflow file names are kebab-case");
     }
+
     const workflow = load(read(where));
     const name = String(workflow?.name ?? "");
+
     if (!isSentenceCase(name)) {
       fail(
         where,
         `workflow name ${JSON.stringify(workflow?.name)} should be a short noun in sentence case`
       );
     }
+
     for (const [id, job] of Object.entries(workflow?.jobs ?? {})) {
       if (!KEBAB_REGEX.test(id)) {
         fail(where, `job id "${id}" should be kebab-case`);
       }
+
       if (job?.name !== titleCase(id)) {
         fail(
           where,
           `job "${id}" should be named "${titleCase(id)}", not ${JSON.stringify(job?.name)}`
         );
       }
+
       jobNames.add(job?.name);
     }
   }
+
   for (const name of REQUIRED_CHECKS) {
     if (!jobNames.has(name)) {
       fail(
@@ -163,13 +188,16 @@ const checkWorkflows = () => {
 
 const checkActionPins = () => {
   const files = trackedFiles().filter((f) => f.startsWith(".github/") && /\.ya?ml$/u.test(f));
+
   for (const file of files) {
     for (const [index, line] of read(file).split("\n").entries()) {
       const match = USES_LINE_REGEX.exec(line);
       const ref = match?.groups?.ref;
+
       if (!ref || ref.startsWith("./") || ref.startsWith("docker://")) {
         continue;
       }
+
       if (!SHA_PIN_REGEX.test(ref)) {
         fail(`${file}:${index + 1}`, `pin ${ref} to a full commit SHA`);
       } else if (!VERSION_COMMENT_REGEX.test(match.groups.rest)) {
@@ -184,6 +212,7 @@ const checkSkills = () => {
   const agentsDir = ".agents/skills";
   const claudeDir = ".claude/skills";
   const installed = exists(agentsDir) ? fs.readdirSync(path.join(ROOT, agentsDir)).toSorted() : [];
+
   for (const name of installed) {
     if (!(LOCAL_SKILLS.has(name) || name in lock)) {
       fail(
@@ -191,18 +220,23 @@ const checkSkills = () => {
         "vendored skills are added with `bunx skills add` and recorded in skills-lock.json"
       );
     }
+
     const link = path.join(ROOT, claudeDir, name);
+
     const target =
       fs.existsSync(link) && fs.lstatSync(link).isSymbolicLink() ? fs.readlinkSync(link) : null;
+
     if (target !== `../../${agentsDir}/${name}`) {
       fail(`${claudeDir}/${name}`, `should be a symlink to ../../${agentsDir}/${name}`);
     }
   }
+
   for (const name of Object.keys(lock)) {
     if (!installed.includes(name)) {
       fail("skills-lock.json", `lists ${name}, which is not in ${agentsDir}`);
     }
   }
+
   if (exists(claudeDir)) {
     for (const name of fs.readdirSync(path.join(ROOT, claudeDir))) {
       if (!installed.includes(name)) {
@@ -228,10 +262,13 @@ const checkNoPersonalEmails = () => {
     ) {
       continue;
     }
+
     const text = read(file);
+
     if (text.includes("\0")) {
       continue;
     }
+
     for (const address of text.match(EMAIL_REGEX) ?? []) {
       if (!ALLOWED_EMAIL_REGEX.test(address)) {
         fail(file, `personal email address ${address}; use a noreply or example address`);
@@ -246,20 +283,25 @@ const proseDashIndex = (line, isJsx) => {
   if (EMPTY_VALUE_REGEX.test(isJsx ? line.trim() : line)) {
     return -1;
   }
-  const text = line.replace(RANGE_DASH_REGEX, "~");
+
+  const text = line.replaceAll(RANGE_DASH_REGEX, "~");
   const dash = EM_OR_SPACED_EN_DASH_REGEX.exec(text);
+
   if (dash) {
     return dash.index;
   }
+
   return CSS_MATH_REGEX.test(text) ? -1 : (SPACED_HYPHEN_REGEX.exec(text)?.index ?? -1);
 };
 
 /** JSX text as React renders it: indentation and line breaks between tags disappear. */
 const renderedJsxText = (raw) => {
   const lines = raw.split(/\r?\n/u);
+
   return lines
     .map((line, index) => {
       const start = index === 0 ? line : line.trimStart();
+
       return index === lines.length - 1 ? start : start.trimEnd();
     })
     .filter(Boolean)
@@ -273,8 +315,10 @@ const part = (text, node) => ({ node, text: decodeDashEntities(text) });
 const queueAttributes = (node, queue) => {
   if (ts.isJsxAttributes(node)) {
     queue.push(node);
+
     return;
   }
+
   ts.forEachChild(node, (child) => queueAttributes(child, queue));
 };
 
@@ -284,7 +328,9 @@ const writtenText = (node) => {
   if (ts.isJsxText(node)) {
     return renderedJsxText(node.text);
   }
+
   const { expression } = node;
+
   return expression && ts.isStringLiteralLike(expression) ? expression.text : null;
 };
 
@@ -301,6 +347,7 @@ const splitFields = (children) => {
   const onlyElements = children.every(
     (child) => isElement(child) || (ts.isJsxText(child) && renderedJsxText(child.text) === "")
   );
+
   return onlyElements
     ? children.flatMap((child) => (isDashField(child) ? [null, child, null] : [child]))
     : [...children];
@@ -323,22 +370,28 @@ export const findProseDashes = (file, source) => {
   const check = (parts, isJsx) => {
     let offset = 0;
     const joined = parts.map((item) => item.text).join("");
+
     for (const block of joined.split(BREAK)) {
       const found = proseDashIndex(block, isJsx);
+
       if (found !== -1) {
         const index = offset + found;
         let end = 0;
+
         for (const item of parts) {
           const begin = end;
           end += item.text.length;
+
           if (index < end) {
             if (item.node) {
               report(item, index - begin);
             }
+
             break;
           }
         }
       }
+
       offset += block.length + 1;
     }
   };
@@ -354,6 +407,7 @@ export const findProseDashes = (file, source) => {
       if (!node.expression) {
         return;
       }
+
       if (ts.isStringLiteralLike(node.expression)) {
         parts.push(part(node.expression.text, node.expression));
       } else {
@@ -369,11 +423,13 @@ export const findProseDashes = (file, source) => {
       const tag = opening.tagName.getText(tree);
       const edge = BLOCK_TAGS.has(tag) ? [{ text: BREAK }] : [];
       parts.push(...edge);
+
       if (NOT_PROSE_TAGS.has(tag)) {
         parts.push({ text: OMITTED });
         queueAttributes(node, queue);
       } else {
         queue.push(opening.attributes);
+
         if (ts.isJsxElement(node)) {
           for (const child of splitFields(node.children)) {
             render(child, parts, queue);
@@ -382,6 +438,7 @@ export const findProseDashes = (file, source) => {
           parts.push({ text: VALUE });
         }
       }
+
       parts.push(...edge);
     }
   };
@@ -392,28 +449,38 @@ export const findProseDashes = (file, source) => {
       const queue = [];
       render(node, parts, queue);
       check(parts, true);
+
       for (const nested of queue) {
         visit(nested);
       }
+
       return;
     }
+
     if (ts.isTemplateExpression(node)) {
       const parts = [part(node.head.text, node.head)];
+
       for (const span of node.templateSpans) {
         parts.push({ text: VALUE }, part(span.literal.text, span.literal));
         visit(span.expression);
       }
+
       check(parts, false);
+
       return;
     }
+
     if (ts.isStringLiteralLike(node)) {
       check([part(node.text, node)], false);
+
       return;
     }
+
     ts.forEachChild(node, visit);
   };
 
   visit(tree);
+
   return [...lines].toSorted((a, b) => a - b);
 };
 
@@ -424,6 +491,7 @@ const checkSiteCopy = () => {
       !/\.(?:test\.tsx?|d\.ts)$/u.test(file) &&
       exists(file)
   );
+
   for (const file of files) {
     for (const line of findProseDashes(file, read(file))) {
       fail(`${file}:${line}`, "dash in site prose; split the sentence or use a comma (DESIGN.md)");
@@ -433,8 +501,10 @@ const checkSiteCopy = () => {
 
 const checkEnvSchema = () => {
   const file = "apps/app/.env.schema";
+
   for (const [index, line] of read(file).split("\n").entries()) {
     const value = SCHEMA_ITEM_REGEX.exec(line)?.groups?.value.trim();
+
     // Only these two fixed public OTLP settings may be literals.
     if (
       line === "OTEL_EXPORTER_OTLP_ENDPOINT=https://api.axiom.co" ||
@@ -442,6 +512,7 @@ const checkEnvSchema = () => {
     ) {
       continue;
     }
+
     if (value && !SCHEMA_REFERENCE_REGEX.test(value)) {
       fail(`${file}:${index + 1}`, "the schema holds names and rules only, never a value");
     }
@@ -461,6 +532,33 @@ const checkPackageManager = () => {
   }
 };
 
+/** The Bun each installer uses, against package.json's packageManager. */
+export const bunPinProblems = ({ packageManager, setupAction, vercel }) => {
+  const pin = packageManager.replace(/^bun@/u, "");
+  const ci = setupAction?.inputs?.["bun-version"]?.default;
+  const deploy = /\bbun@(?<version>\S+)/u.exec(vercel?.installCommand ?? "")?.groups?.version;
+
+  return [
+    [".github/actions/setup/action.yml", ci],
+    // Vercel's own Bun is older and leaves stale links when it updates a cached node_modules.
+    ["apps/app/vercel.json", deploy],
+  ].flatMap(([file, version]) =>
+    version === pin ? [] : [[file, `installs with bun ${version ?? "(unpinned)"}, not ${pin}`]]
+  );
+};
+
+const checkBunPins = () => {
+  const problemsFound = bunPinProblems({
+    packageManager: JSON.parse(read("package.json")).packageManager,
+    setupAction: load(read(".github/actions/setup/action.yml")),
+    vercel: JSON.parse(read("apps/app/vercel.json")),
+  });
+
+  for (const [file, message] of problemsFound) {
+    fail(file, message);
+  }
+};
+
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   checkWorkflows();
   checkActionPins();
@@ -469,10 +567,13 @@ if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   checkSiteCopy();
   checkEnvSchema();
   checkPackageManager();
+  checkBunPins();
+
   if (problems.length > 0) {
     console.error(problems.join("\n"));
     console.error(`\n${problems.length} repo rule${problems.length === 1 ? "" : "s"} broken`);
     process.exit(1);
   }
+
   console.log("Repo rules pass");
 }

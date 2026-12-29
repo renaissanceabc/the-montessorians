@@ -52,6 +52,7 @@ describe("readBodyWithLimit", () => {
       headers: { "content-length": "5000" },
       method: "POST",
     });
+
     await assert.rejects(readBodyWithLimit(request, 100), BodyTooLargeError);
   });
 });

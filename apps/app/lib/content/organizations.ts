@@ -36,29 +36,34 @@ export interface OrganizationMember {
 /** Everyone who attended or is affiliated with an organization. */
 export const getOrganizationMembers = (slug: string): OrganizationMember[] => {
   const members: OrganizationMember[] = [];
+
   for (const profile of getAllProfiles()) {
     for (const ref of profile.schools) {
       if (ref.organization === slug) {
         members.push({ profile, ref, relation: "attended" });
       }
     }
+
     for (const ref of profile.affiliations) {
       if (ref.organization === slug) {
         members.push({ profile, ref, relation: "affiliated" });
       }
     }
   }
+
   return members;
 };
 
 /** Organizations that contributors are affiliated with, with how many people each. */
 export const getAffiliationOptions = (): { slug: string; name: string; count: number }[] => {
   const counts = new Map<string, number>();
+
   for (const profile of getAllProfiles("contributor")) {
     for (const slug of new Set(profile.affiliations.map((a) => a.organization))) {
       counts.set(slug, (counts.get(slug) ?? 0) + 1);
     }
   }
+
   return [...counts]
     .map(([slug, count]) => ({ count, name: BY_SLUG.get(slug)?.name ?? slug, slug }))
     .toSorted((a, b) => b.count - a.count || a.name.localeCompare(b.name));

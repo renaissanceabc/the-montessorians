@@ -21,11 +21,13 @@ const pattern = new RegExp(`^${prefix}(\\d{${width}})$`, "u");
 
 const used = [];
 const fullDir = path.join(ROOT, dir);
+
 for (const file of fs.existsSync(fullDir) ? fs.readdirSync(fullDir) : []) {
   if (file.endsWith(".yaml")) {
     used.push(load(fs.readFileSync(path.join(fullDir, file), "utf-8"))?.id);
   }
 }
+
 for (const change of load(
   fs.readFileSync(path.join(ROOT, "data", "authority", "changes.yaml"), "utf-8")
 ) ?? []) {
@@ -33,4 +35,5 @@ for (const change of load(
 }
 
 const max = Math.max(0, ...used.map((id) => Number(pattern.exec(id ?? "")?.[1] ?? 0)));
+
 console.log(`${prefix}${String(max + 1).padStart(width, "0")}`);

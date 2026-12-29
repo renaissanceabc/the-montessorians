@@ -30,4 +30,5 @@ const ContributeBand = () => (
     </Button>
   </section>
 );
+
 export default ContributeBand;

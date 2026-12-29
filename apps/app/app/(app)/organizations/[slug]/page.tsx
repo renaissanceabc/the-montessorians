@@ -51,21 +51,26 @@ const yearRange = (ref: OrganizationRef) => {
   if (ref.from && ref.to) {
     return `${ref.from} – ${ref.to}`;
   }
+
   if (ref.from) {
     return `${ref.from} – present`;
   }
+
   if (ref.to) {
     return `until ${ref.to}`;
   }
+
   return "";
 };
 
 export const generateMetadata = async ({ params }: { params: Promise<{ slug: string }> }) => {
   const { slug } = await params;
   const org = getOrganizationBySlug(slug);
+
   if (!org) {
     notFound();
   }
+
   return createMetadata({
     alternates: {
       canonical: `${siteUrl}/organizations/${slug}`,
@@ -117,6 +122,7 @@ const linkHost = (source: string | undefined) =>
 const OrganizationPage = async ({ params }: { params: Promise<{ slug: string }> }) => {
   const { slug } = await params;
   const org = getOrganizationBySlug(slug);
+
   if (!org) {
     notFound();
   }
@@ -129,6 +135,7 @@ const OrganizationPage = async ({ params }: { params: Promise<{ slug: string }> 
   const identifiers = identifierEntries(org.identifiers);
   const Icon = TYPE_ICONS[org.type] ?? Building2Icon;
   const permanentUrl = idUrl(org.id);
+
   const correction = githubIssueUrl("04_correction.yml", {
     record: org.id,
     title: `Correction: ${org.name} (${org.id})`,
@@ -329,4 +336,5 @@ const OrganizationPage = async ({ params }: { params: Promise<{ slug: string }> 
     </>
   );
 };
+
 export default OrganizationPage;

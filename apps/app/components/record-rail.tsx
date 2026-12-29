@@ -36,13 +36,17 @@ export const otherNames = (
   variants: string[] | undefined,
   shown: (string | null | undefined)[]
 ): string[] => {
-  const seen = new Set(shown.filter(Boolean).map((name) => name?.toLowerCase()));
+  const seen = new Set(shown.flatMap((name) => (name ? [name.toLowerCase()] : [])));
+
   return (variants ?? []).filter((name) => {
     const key = name.toLowerCase();
+
     if (seen.has(key)) {
       return false;
     }
+
     seen.add(key);
+
     return true;
   });
 };
@@ -59,6 +63,7 @@ const RecordContent = ({
   const display = permanentUrl.replace(PROTOCOL_REGEX, "");
   const tail = `/id/${id}`;
   const host = display.endsWith(tail) ? display.slice(0, -tail.length) : display;
+
   return (
     <div className="flex flex-col gap-3">
       <div className="-my-1 flex min-w-0 items-center gap-1">
@@ -119,6 +124,7 @@ const RecordContent = ({
  */
 export const RecordDetails = (props: RecordProps) => {
   const { id, identifiers } = props;
+
   const summary = [
     `ID ${id}`,
     identifiers.length > 0 &&

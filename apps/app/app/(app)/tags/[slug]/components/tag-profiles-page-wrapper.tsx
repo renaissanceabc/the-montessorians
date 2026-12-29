@@ -19,6 +19,7 @@ import { DEFAULT_PROFILES_FILTERS } from "@/lib/types";
 import ProfilesList from "../../../discover/components/profiles-list";
 
 type OrderBy = NonNullable<(typeof DEFAULT_PROFILES_FILTERS)["orderBy"]>;
+
 type SortBy = NonNullable<(typeof DEFAULT_PROFILES_FILTERS)["sortBy"]>;
 
 // Single combined sort control: field + direction in one menu.
@@ -62,6 +63,7 @@ const TagProfilesPageView = ({
   const [orderBy, setOrderBy] = useState<OrderBy>(
     (searchParams.get("orderBy") as OrderBy) || (DEFAULT_PROFILES_FILTERS.orderBy as OrderBy)
   );
+
   // SAFETY: DEFAULT_PROFILES_FILTERS always sets orderBy and sortBy. An unrecognized URL
   // value matches no SORT_OPTIONS entry and the list falls back to its default order.
   const [sortBy, setSortBy] = useState<SortBy>(
@@ -74,6 +76,7 @@ const TagProfilesPageView = ({
 
   const handleSortChange = (value: string | null) => {
     const option = SORT_OPTIONS.find((o) => o.value === value);
+
     if (option) {
       setOrderBy(option.orderBy);
       setSortBy(option.sortBy);
@@ -84,13 +87,17 @@ const TagProfilesPageView = ({
     if (!searchParams.sync) {
       return;
     }
+
     const params = new URLSearchParams();
+
     if (orderBy !== DEFAULT_PROFILES_FILTERS.orderBy) {
       params.set("orderBy", orderBy);
     }
+
     if (sortBy !== DEFAULT_PROFILES_FILTERS.sortBy) {
       params.set("sortBy", sortBy);
     }
+
     const qs = params.toString();
     router.replace(qs ? `?${qs}` : "?", { scroll: false });
   }, [searchParams.sync, orderBy, sortBy, router]);
@@ -141,6 +148,7 @@ const TagProfilesPageView = ({
 
 const TagProfilesPageWithUrl = (props: TagProfilesPageWrapperProps) => {
   const searchParams = useSearchParams();
+
   return (
     <TagProfilesPageView
       {...props}

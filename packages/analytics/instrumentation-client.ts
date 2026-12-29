@@ -4,6 +4,7 @@ import { keys } from "./keys";
 
 export const initializeAnalytics = () => {
   const { NEXT_PUBLIC_POSTHOG_KEY } = keys();
+
   if (!NEXT_PUBLIC_POSTHOG_KEY) {
     return;
   }

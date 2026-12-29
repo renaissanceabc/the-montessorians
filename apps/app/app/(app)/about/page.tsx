@@ -20,6 +20,7 @@ export const generateMetadata = () =>
 const About = () => {
   const counts = getDirectoryCounts();
   const works = getAllProfiles().reduce((sum, p) => sum + p.contributions.length, 0);
+
   return (
     <>
       <Container className="flex flex-col gap-8 pt-6 pb-12 lg:pt-8" size="reading">
@@ -139,4 +140,5 @@ const About = () => {
     </>
   );
 };
+
 export default About;

@@ -16,6 +16,7 @@ it("exports only correlated route results, even when instrumentation records sen
   registerTelemetry(new InMemorySpanExporter(), new InMemoryLogRecordExporter());
   expect(globalThis.montessoriansTelemetry).toBe(first);
   const sensitive = "private-fixture";
+
   const handler = withRouteSpan("POST /api/submit", () => {
     const span = trace.getActiveSpan();
     span?.setAttribute("url.full", sensitive);
@@ -24,8 +25,10 @@ it("exports only correlated route results, even when instrumentation records sen
     trace.getTracer("next").startSpan(sensitive).end();
     // @ts-expect-error Exercise the runtime guard for untyped callers.
     log.error(sensitive);
+
     return new Response(sensitive, { status: 502 });
   });
+
   const response = await handler();
   expect(response.status).toBe(502);
   await globalThis.montessoriansTelemetry?.flush();

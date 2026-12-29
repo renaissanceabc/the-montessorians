@@ -12,9 +12,11 @@ const hostnameFromUrl = (url: string | undefined) => (url ? URL.parse(url)?.host
  */
 export const resolveSiteUrl = () => {
   const host = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? process.env.VERCEL_URL;
+
   if (host) {
     return `https://${host}`;
   }
+
   return (
     process.env.PORTLESS_URL?.replace(TRAILING_SLASH_REGEX, "") ??
     `http://localhost:${process.env.PORT ?? 3000}`

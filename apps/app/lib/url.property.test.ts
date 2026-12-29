@@ -13,21 +13,26 @@ import { addUtmParamsToUrl, getShareUrl } from "./url";
 import { siteUrl } from "./utils";
 
 const UTM_KEYS = new Set(["utm_campaign", "utm_medium", "utm_source"]);
+
 const utm = fc.record({
   campaign: fc.string({ minLength: 1 }),
   medium: fc.string({ minLength: 1 }),
   source: fc.string({ minLength: 1 }),
 });
+
 const segment = fc.stringMatching(/^[a-z0-9-]{1,12}$/u);
 const path = fc.array(segment, { maxLength: 3 }).map((s) => `/${s.join("/")}`);
 const query = fc.array(fc.tuple(segment, fc.string()), { maxLength: 3 });
+
 const absolute = fc
   .tuple(fc.webUrl({ validSchemes: ["https"], withFragments: true }), query)
   .map(([base, params]) => {
     const url = new URL(base);
+
     for (const [k, v] of params) {
       url.searchParams.append(k, v);
     }
+
     return url.toString();
   });
 
@@ -35,6 +40,7 @@ const absolute = fc
 const withoutUtm = (raw: string) => {
   const url = new URL(raw);
   const rest = [...url.searchParams].filter(([k]) => !UTM_KEYS.has(k));
+
   return { hash: url.hash, origin: url.origin, pathname: url.pathname, rest };
 };
 
@@ -75,6 +81,7 @@ const platform = fc.constantFrom<Parameters<typeof getShareUrl>[0]>(
   "Threads",
   "X"
 );
+
 // Names with the characters that break hand-built query strings.
 const shareText = fc.oneof(
   fc.string(),
@@ -91,6 +98,7 @@ test("share links carry the page URL and the text exactly", () => {
       const shared = new URL(params.get("u") ?? params.get("url") ?? "");
       assert.equal(shared.pathname, p);
       assert.equal(shared.searchParams.get("utm_source"), name.toLowerCase());
+
       if (name !== "Facebook") {
         assert.equal(params.get(name === "LinkedIn" ? "title" : "text"), text);
       }

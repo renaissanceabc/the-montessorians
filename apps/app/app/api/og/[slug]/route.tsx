@@ -30,12 +30,15 @@ export const dynamicParams = false;
 // Helper function to split name into first and last name
 const splitName = (name: string): [string, string] => {
   const parts = name.trim().split(WHITESPACE_REGEX);
+
   if (parts.length === 1) {
     return [parts[0], ""];
   }
+
   // First name is everything except the last part
   const firstName = parts.slice(0, -1).join(" ");
   const lastName = parts.at(-1) ?? "";
+
   return [firstName, lastName];
 };
 
@@ -44,10 +47,13 @@ const getFontSize = (lineLength: number, baseSize: number): number => {
   if (lineLength > 12) {
     // Scale down proportionally for long names
     const ratio = 12 / lineLength;
+
     return Math.floor(baseSize * ratio);
   }
+
   return baseSize;
 };
+
 const generateProfileImageResponse = (params: {
   profile: { name: string; imageUrl: string };
   backgroundImageUrl: string;
@@ -286,9 +292,11 @@ export const GET = async (_request: Request, { params }: { params: Promise<{ slu
 
   try {
     const profile = getProfileBySlug(slug);
+
     if (!profile) {
       return new Response(null, { status: 404 });
     }
+
     if (!profile.imageUrl) {
       // No photo: a text card with the name and tagline, not the generic site image.
       return await textCardResponse({

@@ -18,10 +18,13 @@ export const GET = async (_request: Request, { params }: { params: Promise<{ slu
   const { slug: rawSlug } = await params;
   const slug = normalizeOgSlug(rawSlug);
   const tag = getTagBySlug(slug);
+
   if (!tag) {
     return new Response(null, { status: 404 });
   }
+
   const count = getProfilesByTag(slug).length;
+
   return textCardResponse({
     eyebrow: "Tag",
     subtitle: `${count} ${count === 1 ? "Montessorian" : "Montessorians"}`,

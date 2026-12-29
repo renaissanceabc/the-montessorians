@@ -52,4 +52,5 @@ const ErrorPage = ({ error, reset }: ErrorPageProps) => {
     </Container>
   );
 };
+
 export default ErrorPage;

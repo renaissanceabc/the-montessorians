@@ -63,7 +63,9 @@ import { TagInput } from "./tag-input";
 const DIGITS_REGEX = /^\d+$/u;
 
 type Kind = Submission["kinds"][number];
+
 type Mode = "form" | "yaml";
+
 type LinkType = (typeof LINK_TYPES)[number];
 
 interface FormValues {
@@ -154,6 +156,7 @@ const toDraft = (v: FormValues) => {
   const isAlum = v.kinds.includes("alum");
   const isContributor = v.kinds.includes("contributor");
   const personal = v.sourceType === "personal-knowledge";
+
   return {
     affiliations: isContributor && v.affiliations.length ? v.affiliations : undefined,
     bio: v.bio,
@@ -216,27 +219,34 @@ const toValues = (s: Partial<Submission>): FormValues => ({
 /** Which form field a submission issue belongs to. */
 const fieldFor = (path: PropertyKey[], v: FormValues): string => {
   const [head, index] = path;
+
   switch (head) {
     case "sources": {
       return v.sourceType === "personal-knowledge" ? "sourceNote" : "sourceUrl";
     }
+
     case "education_notes":
     case "montessori_notes": {
       return "notes";
     }
+
     case "notable_achievements":
     case "contributions": {
       return "highlights";
     }
+
     case "quotes": {
       return "quote";
     }
+
     case "links": {
       // Empty rows are dropped from the draft, so map back to the row on screen.
       const rows = v.links.flatMap((l, i) => (l.url.trim() ? [i] : []));
       const row = Number.isInteger(index) ? rows[Number(index)] : undefined;
+
       return row === undefined ? "links" : `links.${row}.url`;
     }
+
     default: {
       return String(head ?? "root");
     }
@@ -256,6 +266,7 @@ interface ErrorTree {
 const setError = (errors: ErrorTree, name: string, message: string) => {
   const parts = name.split(".");
   let node = errors;
+
   for (const [i, part] of parts.entries()) {
     if (i === parts.length - 1) {
       node[part] ??= { message, type: "validation" };
@@ -271,9 +282,11 @@ const setError = (errors: ErrorTree, name: string, message: string) => {
 
 const issuesFor = (draft: ReturnType<typeof toDraft>) => {
   const parsed = submissionSchema.safeParse(draft);
+
   if (parsed.success) {
     return [];
   }
+
   // Zod skips the cross-field checks while other fields fail; run them anyway.
   return [
     ...parsed.error.issues.map((i) => ({ message: i.message, path: i.path })),
@@ -283,13 +296,17 @@ const issuesFor = (draft: ReturnType<typeof toDraft>) => {
 
 const resolver: Resolver<FormValues> = (values) => {
   const issues = issuesFor(toDraft(values));
+
   if (!issues.length) {
     return { errors: {}, values };
   }
+
   const errors: ErrorTree = {};
+
   for (const issue of issues) {
     setError(errors, fieldFor(issue.path, values), issue.message);
   }
+
   // SAFETY: setError builds the nested { message, type } layout FieldErrors describes,
   // keyed by the form field names fieldFor returns.
   return { errors: errors as FieldErrors<FormValues>, values: {} };
@@ -298,11 +315,14 @@ const resolver: Resolver<FormValues> = (values) => {
 /** Flatten nested errors into [name, message] pairs in page order. */
 const errorList = (errors: FieldErrors<FormValues>) => {
   const out: { name: string; label: string; message: string }[] = [];
+
   for (const { name, label } of FIELD_ORDER) {
     const error = errors[name];
+
     if (!error) {
       continue;
     }
+
     if (name === "links" && Array.isArray(error)) {
       for (const [i, row] of error.entries()) {
         if (row?.url?.message) {
@@ -313,6 +333,7 @@ const errorList = (errors: FieldErrors<FormValues>) => {
       out.push({ label, message: String(error.message), name });
     }
   }
+
   return out;
 };
 
@@ -336,12 +357,14 @@ const problemFor = (status: number): ServerProblem => {
         title: "Some details need another look",
       };
     }
+
     case 403: {
       return {
         detail: "It was flagged as automated. Open it on GitHub instead; everything is filled in.",
         title: "We couldn't accept this from your browser",
       };
     }
+
     case 429: {
       return {
         detail:
@@ -349,12 +372,14 @@ const problemFor = (status: number): ServerProblem => {
         title: "That's a lot of submissions, thank you!",
       };
     }
+
     case 503: {
       return {
         detail: "Open it on GitHub instead; everything you entered is filled in.",
         title: "Direct submissions aren't switched on yet",
       };
     }
+
     default: {
       return {
         detail: `The request failed (error ${status}). Try again, or open it on GitHub.`,
@@ -380,9 +405,11 @@ const sourceQuestion = (isContributor: boolean, isAlum: boolean) => {
   if (isContributor) {
     return "Where is their contribution documented?";
   }
+
   if (isAlum) {
     return "How do we know they attended Montessori?";
   }
+
   return "How do we know about them?";
 };
 
@@ -524,8 +551,10 @@ const LinksFieldSet = ({
   // @starting-style only plays when a row mounts, so turning the entrance on after the
   // first "Add another link" eases in appended rows and never the ones already there.
   const [rowsEaseIn, setRowsEaseIn] = useState(false);
+
   const linkItemsFor = (current: LinkType) =>
     LINK_ITEMS.filter((item) => item.value === current || !usedLinkTypes.has(item.value));
+
   return (
     <FieldSet>
       <FieldLegend variant="label">Links</FieldLegend>
@@ -624,6 +653,7 @@ export const ContributeForm = ({
   yamlReference?: ReactNode;
 }) => {
   const knownOrganizations = new Map(organizations.map((o) => [o.slug, o.name]));
+
   const form = useForm<FormValues>({
     defaultValues: DEFAULT_VALUES,
     mode: "onSubmit",
@@ -631,6 +661,7 @@ export const ContributeForm = ({
     resolver,
     shouldFocusError: false,
   });
+
   const { control, handleSubmit, formState, reset, getValues } = form;
   const links = useFieldArray({ control, name: "links" });
   // SAFETY: every field has a default value, so the watched values are always complete.
@@ -662,12 +693,14 @@ export const ContributeForm = ({
 
   const parseYaml = (): YamlParseResult => {
     let candidate: unknown;
+
     try {
       candidate = yamlToSubmission(yamlText, knownOrganizations);
     } catch (error) {
       // SAFETY: yamlToSubmission throws js-yaml's YAMLException or a plain Error; every
       // field read below is optional and checked before use.
       const e = error as YamlParseError;
+
       return {
         errors: [
           e.mark
@@ -676,16 +709,20 @@ export const ContributeForm = ({
         ],
       };
     }
+
     const parsed = submissionSchema.safeParse(candidate);
+
     if (parsed.success) {
       return { errors: [], submission: parsed.data };
     }
+
     // SAFETY: crossFieldIssues reads kinds, roles, and sources with optional chaining,
     // so a partially valid candidate is safe to check.
     const issues = [
       ...parsed.error.issues,
       ...crossFieldIssues(candidate as Parameters<typeof crossFieldIssues>[0]),
     ];
+
     return {
       errors: [
         ...new Set(
@@ -699,14 +736,17 @@ export const ContributeForm = ({
     if (next === mode) {
       return;
     }
+
     if (next === "yaml") {
       const draft = toDraft(getValues());
       const parsed = submissionSchema.safeParse(draft);
+
       // SAFETY: an incomplete draft is only turned into YAML text to edit, with the
       // required fields left blank; nothing is submitted from it.
       const text = parsed.success
         ? submissionToYaml(parsed.data)
         : submissionToYaml(draft as Submission, { draft: true });
+
       generatedYaml.current = text;
       setYamlText(text);
       setYamlErrors([]);
@@ -715,8 +755,10 @@ export const ContributeForm = ({
       // leaves the form as it was.
       if (yamlText === generatedYaml.current) {
         setMode(next);
+
         return;
       }
+
       try {
         // SAFETY: toValues only reads fields with defaults, so a partial or loosely typed
         // parse still produces complete form values.
@@ -726,6 +768,7 @@ export const ContributeForm = ({
         // Unparseable YAML: keep the form as it was.
       }
     }
+
     setMode(next);
   };
 
@@ -736,17 +779,22 @@ export const ContributeForm = ({
         headers: { "Content-Type": "application/json" },
         method: "POST",
       });
+
       if (response.ok) {
         setSubmitted(await response.json());
+
         return;
       }
+
       setProblem(problemFor(response.status));
+
       if (response.status === 400 && mode === "form") {
         // SAFETY: a 400 from /api/submit carries { issues } (zod issues); a body that
         // fails to parse becomes null and the optional fields are checked before use.
         const body = (await response.json().catch(() => null)) as {
           issues?: { path: PropertyKey[]; message: string }[];
         } | null;
+
         for (const issue of body?.issues ?? []) {
           // SAFETY: fieldFor maps submission paths onto the form's field names.
           form.setError(fieldFor(issue.path, getValues()) as keyof FormValues, {
@@ -774,15 +822,19 @@ export const ContributeForm = ({
     if (mode === "yaml") {
       const result = parseYaml();
       setYamlErrors(result.errors);
+
       if (result.submission) {
         send(result.submission);
       }
+
       return;
     }
+
     handleSubmit(
       (v) => send(submissionSchema.parse(toDraft(v))),
       (invalid) => {
         const [first] = errorList(invalid);
+
         if (first) {
           focusField(first.name);
         }
@@ -853,6 +905,7 @@ export const ContributeForm = ({
               <div className="grid gap-2 sm:grid-cols-2">
                 {KIND_OPTIONS.map(({ value, label, hint, Icon }, i) => {
                   const on = field.value.includes(value);
+
                   return (
                     <FieldLabel
                       className={cn(

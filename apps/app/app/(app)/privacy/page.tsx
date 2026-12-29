@@ -146,4 +146,5 @@ const Privacy = () => (
     </div>
   </Container>
 );
+
 export default Privacy;

@@ -17,6 +17,7 @@ export const routes = [
 ] as const;
 
 export type Route = (typeof routes)[number];
+
 type ErrorEvent = (typeof errors)[number];
 
 interface Telemetry {
@@ -31,18 +32,23 @@ declare global {
 
 const write = (event: ErrorEvent | Route, status?: number) => {
   const telemetry = globalThis.montessoriansTelemetry;
+
   if (!telemetry) {
     if (status === undefined) {
       console.error(event);
     } else {
       console.info(event, status);
     }
+
     return;
   }
+
   telemetry.emit(event, status);
+
   const flush = async () => {
     await telemetry.flush().catch(() => console.error("Telemetry flush failed"));
   };
+
   try {
     after(flush);
   } catch {

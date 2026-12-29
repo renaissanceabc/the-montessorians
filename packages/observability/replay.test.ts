@@ -6,6 +6,7 @@ import type { Envelope } from "./replay";
 it("removes search content from replay metadata and the initial recording", () => {
   const href = "https://example.invalid/discover?q=private-fixture";
   const recording = `{}\n${JSON.stringify([{ data: { href, width: 375 }, type: 4 }])}`;
+
   const envelope: Envelope = [
     {},
     [
@@ -24,6 +25,7 @@ it("removes search content from replay metadata and the initial recording", () =
       [{ length: recording.length, type: "replay_recording" }, recording],
     ],
   ];
+
   expect(sanitizeReplay(envelope)).toBe(true);
   expect(JSON.stringify(envelope)).not.toContain("private-fixture");
   expect(JSON.stringify(envelope)).toContain("375");

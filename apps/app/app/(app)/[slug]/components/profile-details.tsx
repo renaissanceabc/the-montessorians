@@ -39,9 +39,11 @@ import { cn, prettyUrl, toTitleCase } from "@/lib/utils";
 
 /** Contributions shown before "Show all". */
 const CONTRIBUTIONS_PREVIEW = 3;
+
 /** How many newly revealed contributions stagger in; the rest arrive together. */
 const REVEAL_STAGGER_ROWS = 8;
 const REVEAL_STAGGER_MS = 30;
+
 /** Co-authors named before "and N others". */
 const COAUTHORS_SHOWN = 2;
 
@@ -50,6 +52,7 @@ export interface IdentifierLink {
   value: string;
   url: string;
 }
+
 export type ContributionLink = Contribution & { href: string | null; host: string | null };
 
 const RELATION_LABELS: Record<RelatedPerson["relation"], string> = {
@@ -99,12 +102,15 @@ const yearRange = (from?: number, to?: number) => {
   if (from && to) {
     return from === to ? `${from}` : `${from} – ${to}`;
   }
+
   if (from) {
     return `${from} – present`;
   }
+
   if (to) {
     return `until ${to}`;
   }
+
   return "";
 };
 
@@ -112,13 +118,17 @@ const yearRange = (from?: number, to?: number) => {
 const coauthorLine = (authors: string[] | undefined, name: string): string | null => {
   const surname = name.split(" ").at(-1)?.toLowerCase();
   const others = (authors ?? []).filter((a) => a.split(" ").at(-1)?.toLowerCase() !== surname);
+
   if (others.length === 0) {
     return null;
   }
+
   if (others.length <= COAUTHORS_SHOWN) {
     return `with ${others.join(" and ")}`;
   }
+
   const rest = others.length - COAUTHORS_SHOWN;
+
   return `with ${others.slice(0, COAUTHORS_SHOWN).join(", ")}, and ${rest} other${rest === 1 ? "" : "s"}`;
 };
 
@@ -157,9 +167,11 @@ export const Section = ({
 const OrganizationCard = ({ refItem, school }: { refItem: OrganizationRef; school?: boolean }) => {
   const Icon = school ? GraduationCapIcon : Building2Icon;
   const range = yearRange(refItem.from, refItem.to);
+
   const detail = [refItem.role, refItem.level && toTitleCase(refItem.level)]
     .filter(Boolean)
     .join(" · ");
+
   return (
     <Link
       className="flex min-w-0 items-center gap-3.5 rounded-lg border border-black/10 bg-white/55 px-3.5 py-3 transition-colors hover:border-black/25 hover:bg-white"
@@ -195,9 +207,11 @@ const ContributionsSection = ({
 }) => {
   const listId = useId();
   const [showAllContributions, setShowAllContributions] = useState(false);
+
   if (contributions.length === 0) {
     return null;
   }
+
   const visibleContributions = showAllContributions
     ? contributions
     : contributions.slice(0, CONTRIBUTIONS_PREVIEW);
@@ -208,6 +222,7 @@ const ContributionsSection = ({
         {visibleContributions.map((c, i) => {
           const Icon = CONTRIBUTION_ICONS[c.type] ?? FileTextIcon;
           const withLine = coauthorLine(c.authors, name);
+
           const body = (
             <>
               <Icon
@@ -249,6 +264,7 @@ const ContributionsSection = ({
               )}
             </>
           );
+
           return (
             <li
               className={cn(
@@ -301,12 +317,16 @@ const profileSections = (profile: ProfileDetails, contributionCount: number) => 
   const isAlum = profile.kinds.includes("alum");
   const isContributor = profile.kinds.includes("contributor");
   const hasEducation = isAlum && (profile.schools.length > 0 || Boolean(profile.educationNotes));
+
   const hasAffiliations =
     profile.affiliations.length > 0 || (isContributor && Boolean(profile.montessoriNotes));
+
   const hasLists =
     contributionCount > 0 || profile.notableAchievements.length > 0 || profile.quotes.length > 0;
+
   const isSparse =
     !profile.bio && profile.tags.length === 0 && !hasEducation && !hasAffiliations && !hasLists;
+
   return { hasAffiliations, hasEducation, isContributor, isSparse };
 };
 
@@ -314,6 +334,7 @@ const BioAndTags = ({ profile }: { profile: ProfileDetails }) => {
   if (!profile.bio && profile.tags.length === 0) {
     return null;
   }
+
   return (
     <div className="flex flex-col gap-4">
       {profile.bio && <p className="type-body">{profile.bio}</p>}
@@ -446,6 +467,7 @@ const SourceRow = ({ source }: { source: Source }) => {
   const Icon = SOURCE_ICONS[source.type] ?? LinkIcon;
   const label = SOURCE_LABELS[source.type];
   const host = source.url ? prettyUrl(source.url).split("/")[0] : null;
+
   const body = (
     <>
       <Icon aria-label={label} className="text-muted-foreground mt-0.5 size-3.5 shrink-0" />
@@ -457,6 +479,7 @@ const SourceRow = ({ source }: { source: Source }) => {
       </span>
     </>
   );
+
   return source.url ? (
     <Link
       className={cn(sourceRowClass, "transition-colors hover:border-black/20 hover:bg-white")}

@@ -26,4 +26,5 @@ const Discover = () => (
     tags={getAllTags(DEFAULT_TAGS_FILTERS).data}
   />
 );
+
 export default Discover;

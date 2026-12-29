@@ -42,13 +42,16 @@ export const TagInput = ({
         : [],
     [q, suggestions, value]
   );
+
   const open = matches.length > 0 && !dismissed;
 
   const add = (label: string) => {
     const clean = toTitleCase(label.trim().replace(TRAILING_COMMA_REGEX, ""));
+
     if (clean && !value.includes(clean)) {
       onChange([...value, clean]);
     }
+
     setQuery("");
     setActive(0);
   };
@@ -89,6 +92,7 @@ export const TagInput = ({
           onBlur={() => setDismissed(true)}
           onChange={(e) => {
             setDismissed(false);
+
             if (e.target.value.endsWith(",")) {
               add(e.target.value);
             } else {
@@ -99,6 +103,7 @@ export const TagInput = ({
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
+
               if (open) {
                 add(matches[active].label);
               } else if (q) {

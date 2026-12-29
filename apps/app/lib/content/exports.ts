@@ -89,6 +89,7 @@ export const peopleJson = () => ({
 /** A node for a shared `@graph`, which carries the context once. */
 const withoutContext = <T extends { "@context": unknown }>(full: T) => {
   const { "@context": _, ...node } = full;
+
   return node;
 };
 
@@ -131,6 +132,7 @@ type CsvValue = string | number | boolean | null | undefined;
 
 export const csvCell = (value: CsvValue) => {
   const text = value === null || value === undefined ? "" : String(value);
+
   return CSV_SPECIAL_CHARS_REGEX.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
 
@@ -139,6 +141,7 @@ export const peopleCsv = (siteUrl: string): string => {
     const ids = Object.fromEntries(
       identifierEntries(p.identifiers).map((e) => [e.scheme, e.value])
     );
+
     const row: Record<(typeof CSV_COLUMNS)[number], CsvValue> = {
       affiliations: p.affiliations.map((a) => a.organizationName ?? a.organization).join("; "),
       birth_year: p.birthYear,
@@ -163,7 +166,9 @@ export const peopleCsv = (siteUrl: string): string => {
       viaf: ids.viaf,
       wikidata: ids.wikidata,
     };
+
     return CSV_COLUMNS.map((c) => csvCell(row[c])).join(",");
   });
+
   return `${[CSV_COLUMNS.join(","), ...rows].join("\n")}\n`;
 };
