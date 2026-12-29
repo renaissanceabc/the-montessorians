@@ -92,6 +92,10 @@ const securityHeaders = [
 ];
 
 export const config: NextConfig = {
+  // The repo writes its own AGENTS.md at the root. Without this and agentUpgrade
+  // below, every `next dev` adds a generated one to apps/app.
+  agentRules: false,
+
   allowedDevOrigins: devOrigins,
 
   // Inlined for server and client code alike (read via `siteUrl` in the app).
@@ -100,6 +104,8 @@ export const config: NextConfig = {
   },
 
   experimental: {
+    agentUpgrade: false,
+
     // Persist Turbopack's compile cache in .next/cache so CI (which restores
     // that folder) and local rebuilds skip recompiling unchanged modules.
     turbopackFileSystemCacheForBuild: true,
