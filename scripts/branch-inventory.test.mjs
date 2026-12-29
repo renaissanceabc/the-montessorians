@@ -103,7 +103,7 @@ test("hold locked, dirty, detached and unreadable trees without disclosing paths
   assert.equal(worktrees(null), null);
 });
 
-test("keep upstream counts separate from current remote evidence", () => {
+test("a stale upstream does not imply unpushed commits when the live tip matches", () => {
   const raw = `feature\t${tip}\trefs/remotes/origin/feature\torigin\trefs/heads/feature\n`;
 
   const [row] = branches(raw, [], [report([pr])], (cmd, flag) => {
@@ -115,7 +115,9 @@ test("keep upstream counts separate from current remote evidence", () => {
   });
 
   assert.deepEqual([row.ahead, row.behind], [2, 3]);
-  assert.match(row.holds.join(","), /Stale.*Unpushed/u);
+  assert.equal(row.tip, report([pr]).tip);
+  assert.match(row.holds.join(","), /Stale.*Ahead of locally recorded upstream/u);
+  assert.doesNotMatch(row.holds.join(","), /unpushed/iu);
   const [missing] = branches(raw, null, null, () => null);
   assert.equal(missing.ahead, null);
   assert.match(missing.holds.join(","), /unavailable.*Missing upstream/u);
@@ -141,7 +143,7 @@ test("shallow and unverified history cannot establish unpushed commits", () => {
 
     assert.deepEqual([row.ahead, row.behind], [null, null]);
     assert.ok(row.holds.includes("Shallow or unverified history"));
-    assert.ok(!row.holds.includes("Unpushed commits"));
+    assert.doesNotMatch(row.holds.join(","), /Ahead of|unpushed/iu);
   }
 });
 
@@ -151,4 +153,21 @@ test("a second checkout can add lock and change warnings", () => {
   const [row] = branches(`feature\t${tip}\t\t\t`, trees, [], () => "false");
   assert.match(row.holds.join(","), /Locked.*changes/u);
   assert.equal(row.holds.length, new Set(row.holds).size);
+});
+
+test("commits ahead of a verified upstream stay on hold", () => {
+  const raw = `feature\t${base}\trefs/remotes/origin/feature\torigin\trefs/heads/feature\n`;
+
+  const [row] = branches(raw, [], [report([pr])], (cmd, flag) => {
+    if (flag === "--is-shallow-repository") {
+      return "false\n";
+    }
+
+    return cmd === "rev-parse" ? tip : "1\t0\n";
+  });
+
+  assert.deepEqual([row.ahead, row.behind], [1, 0]);
+  assert.ok(row.holds.includes("Ahead of locally recorded upstream"));
+  assert.ok(row.holds.includes("No matching live remote tip"));
+  assert.ok(!row.holds.includes("Stale or unverified upstream"));
 });

@@ -298,7 +298,7 @@ export const branches = (raw, trees, rows, read = git) => {
       }
 
       if (ahead > 0) {
-        holds.push("Unpushed commits");
+        holds.push("Ahead of locally recorded upstream");
       }
 
       const remoteRow = rows?.find((row) => row.name === name);
