@@ -13,6 +13,7 @@ import { issueBody, namesNeedingSlugs, submissionSchema, submissionToYaml } from
 import type { YamlMap } from "./submission";
 
 const LINE_BREAKS = ["\n", "\r", "\r\n", "\v", "\f", "\u0085", "\u2028", "\u2029"];
+
 const orgName = fc
   .array(
     fc.oneof(
@@ -39,9 +40,11 @@ test("a new organization's name can't add lines to the YAML or the issue", () =>
   fc.assert(
     fc.property(fc.array(orgName, { maxLength: 3, minLength: 1 }), (names) => {
       const submission = parse(names);
+
       for (const school of submission.schools ?? []) {
         assert.doesNotMatch(school.name, LINE_BREAK_REGEX);
       }
+
       // SAFETY: submissionToYaml always dumps a mapping, so the document is a YamlMap.
       const doc = load(submissionToYaml(submission)) as YamlMap;
       assert.equal(doc.pinned, undefined);
@@ -61,6 +64,7 @@ test("a link with an uppercase scheme is stored the way the schema accepts", () 
     tagline: "Teacher",
     tags: ["education"],
   });
+
   assert.equal(submission.sources?.[0]?.url, "https://Example.com/A");
 });
 
@@ -73,6 +77,7 @@ test("names with letters slugify drops ask the maintainer for a slug", () => {
     tagline: "Cellist",
     tags: ["education"],
   });
+
   assert.deepEqual(namesNeedingSlugs(submission), ["馬友友", "École 東京"]);
   assert.match(issueBody(submission), /\*\*Pick a slug:\*\*.*` 馬友友 `.*` École 東京 `/u);
 

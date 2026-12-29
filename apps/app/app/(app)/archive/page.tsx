@@ -21,4 +21,5 @@ const Archive = () => {
 
   return <PastProfilesPageWrapper profiles={profiles} />;
 };
+
 export default Archive;

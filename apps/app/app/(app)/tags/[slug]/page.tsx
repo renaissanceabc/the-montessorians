@@ -40,4 +40,5 @@ const TagPage = async (props: { params: Promise<{ slug: string }> }) => {
 
   return <TagProfilesPageWrapper profiles={profiles} tag={tag} />;
 };
+
 export default TagPage;

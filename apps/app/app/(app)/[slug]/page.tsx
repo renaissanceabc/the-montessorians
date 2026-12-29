@@ -139,4 +139,5 @@ const ProfilePage = async (props: { params: Promise<{ slug: string }> }) => {
     </>
   );
 };
+
 export default ProfilePage;

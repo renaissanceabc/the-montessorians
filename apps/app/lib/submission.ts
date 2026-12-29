@@ -15,9 +15,11 @@ const NON_ALPHANUMERIC_RUN_REGEX = /[^a-z0-9]+/gu;
 const EDGE_HYPHENS_REGEX = /^-|-$/gu;
 const EMPTY_STRING_KEY_REGEX = /^(?<key>\w+): ''$/gmu;
 const BACKTICK_RUN_REGEX = /`+/gu;
+
 // A letter from a script other than Latin, which slugify drops.
 const NON_LATIN_LETTER_REGEX = /(?!\p{Script=Latin})\p{L}/u;
 const HTTP_URL_REGEX = /^https?:\/\//iu;
+
 // Line breaks in every form CommonMark and YAML recognize.
 const LINE_BREAKS_REGEX = /[\n\v\f\r\u0085\u2028\u2029]+/gu;
 
@@ -32,6 +34,7 @@ const optionalText = (max?: number) =>
     .transform((t) => (t === "" ? undefined : t));
 
 const URL_MESSAGE = "Enter a full link, starting with https://";
+
 // The schemas' url pattern is `^https?://`, so an uppercase scheme ("HTTPS://") is lowercased here.
 const url = z
   .string()
@@ -66,11 +69,14 @@ interface CrossFieldInput {
  */
 export const crossFieldIssues = (value: CrossFieldInput) => {
   const issues: { path: (string | number)[]; message: string }[] = [];
+
   if (value.kinds?.includes("contributor") && !value.roles?.length) {
     issues.push({ message: "Pick at least one role", path: ["roles"] });
   }
+
   for (const [i, source] of (value.sources ?? []).entries()) {
     const personal = source.type === "personal-knowledge";
+
     if (personal ? !source.note?.trim() : !source.url?.trim()) {
       issues.push({
         message: personal ? "Tell us how you know them" : "Add a link to the source",
@@ -78,6 +84,7 @@ export const crossFieldIssues = (value: CrossFieldInput) => {
       });
     }
   }
+
   return issues;
 };
 
@@ -142,9 +149,9 @@ const tagSlug = (tag: string) => slugify(tag);
 
 /** New organizations named in a submission, which maintainers add to data/organizations. */
 export const newOrganizations = (s: Submission): string[] =>
-  [...(s.schools ?? []), ...(s.affiliations ?? [])]
-    .filter((o) => !o.organization)
-    .map((o) => o.name);
+  [...(s.schools ?? []), ...(s.affiliations ?? [])].flatMap((o) =>
+    o.organization ? [] : [o.name]
+  );
 
 /** A school or affiliation as written in profile YAML. */
 interface OrganizationYamlRef {
@@ -155,9 +162,11 @@ interface OrganizationYamlRef {
 const toRefs = (refs: Submission["schools"] | Submission["affiliations"]) =>
   refs?.map((r) => {
     const ref: OrganizationYamlRef = { organization: r.organization ?? slugify(r.name) };
+
     if ("role" in r && r.role) {
       ref.role = r.role;
     }
+
     return ref;
   });
 
@@ -192,15 +201,19 @@ const DRAFT_REQUIRED_KEYS = new Set(["name", "tagline", "tags"]);
 export const submissionToYaml = (s: Submission, { draft = false } = {}): string => {
   const isAlum = s.kinds.includes("alum");
   const isContributor = s.kinds.includes("contributor");
+
   // Entries, not an object literal: the YAML keeps the profile files' field order.
   const entries: [string, ProfileYamlValue][] = [
     ["name", s.name],
     ["slug", slugify(s.name)],
   ];
+
   if (isContributor) {
     entries.push(["kind", isAlum ? ["alum", "contributor"] : "contributor"], ["roles", s.roles]);
   }
+
   entries.push(["tagline", s.tagline], ["bio", s.bio], ["tags", s.tags.map(tagSlug)]);
+
   if (isAlum) {
     entries.push(
       ["education", ["montessori"]],
@@ -208,6 +221,7 @@ export const submissionToYaml = (s: Submission, { draft = false } = {}): string 
       ["schools", toRefs(s.schools)]
     );
   }
+
   entries.push(
     ["montessori_notes", isContributor ? s.montessori_notes : undefined],
     ["affiliations", toRefs(s.affiliations)],
@@ -222,6 +236,7 @@ export const submissionToYaml = (s: Submission, { draft = false } = {}): string 
     ["status", "provisional"],
     ["links", s.links]
   );
+
   const clean = Object.fromEntries(
     entries.filter(
       ([key, v]) =>
@@ -229,12 +244,16 @@ export const submissionToYaml = (s: Submission, { draft = false } = {}): string 
         (v !== undefined && !(Array.isArray(v) && v.length === 0))
     )
   );
+
   const added = newOrganizations(s);
+
   const note = added.length
     ? `# New organizations for maintainers to add: ${added.join(", ")}\n`
     : "";
+
   // Blank strings read better as empty keys (`name:`) than as `name: ''`.
   const body = dump(clean, { lineWidth: 120 }).replaceAll(EMPTY_STRING_KEY_REGEX, "$<key>:");
+
   return `id: # assigned by maintainers (bun run id:next)\n${body}${note}`;
 };
 
@@ -266,11 +285,13 @@ export const yamlToSubmission = (text: string, knownOrganizations = new Map<stri
   const loaded = load(text) as YamlNode | undefined;
   const doc: YamlMap = isYamlMap(loaded) ? loaded : {};
   const kinds = [doc.kind ?? "alum"].flat().filter((k) => k === "alum" || k === "contributor");
+
   const fromRefs = (refs: YamlNode | undefined) =>
     Array.isArray(refs)
       ? refs.map((ref) => {
           const slug = String(fieldOf(ref, "organization") ?? "");
           const known = knownOrganizations.get(slug);
+
           return {
             name: known ?? toTitleCase(slug.replaceAll("-", " ")),
             organization: known ? slug : undefined,
@@ -278,6 +299,7 @@ export const yamlToSubmission = (text: string, knownOrganizations = new Map<stri
           };
         })
       : undefined;
+
   return {
     ...doc,
     affiliations: fromRefs(doc.affiliations),
@@ -304,6 +326,7 @@ export const fenceFor = (text: string) => "`".repeat(Math.max(3, longestBacktick
 /** Inline code that the text can't break out of (so @mentions and Markdown stay inert). */
 const codeSpan = (text: string) => {
   const fence = "`".repeat(longestBacktickRun(text) + 1);
+
   return `${fence} ${text.replaceAll("\n", " ")} ${fence}`;
 };
 
@@ -317,6 +340,7 @@ export const namesNeedingSlugs = (s: Submission): string[] =>
 export const issueBody = (s: Submission): string => {
   const yaml = submissionToYaml(s).trimEnd();
   const fence = fenceFor(yaml);
+
   return [
     `Submitted through the contribute form on themontessorians.xyz.`,
     "",
@@ -346,12 +370,14 @@ const kindOption = (kinds: Submission["kinds"]): string => {
   if (kinds.length > 1) {
     return "Both";
   }
+
   return kinds[0] === "contributor" ? "Contributed to the field" : "Attended Montessori";
 };
 
 /** Prefilled GitHub issue (issue form 01_profile_request.yml), for the GitHub route. */
 export const githubSubmissionUrl = (s: Partial<Submission> & { kinds: Submission["kinds"] }) => {
   const firstSource = s.sources?.[0];
+
   return githubIssueUrl("01_profile_request.yml", {
     kind: kindOption(s.kinds),
     name: s.name,

@@ -60,18 +60,23 @@ export const OrganizationPicker = ({
     if (!q) {
       return [];
     }
+
     const chosen = new Set(value.map((v) => v.organization));
+
     return options
       .filter((o) => !chosen.has(o.slug))
       .filter((o) => o.name.toLowerCase().includes(q) || o.shortName?.toLowerCase() === q)
       .slice(0, MAX_SUGGESTIONS);
   }, [q, options, value]);
+
   const exact = options.some((o) => o.name.toLowerCase() === q || o.shortName?.toLowerCase() === q);
   const canAdd = q.length > 1 && !exact;
+
   const items = [
     ...matches.map((m) => ({ kind: "existing" as const, option: m })),
     ...(canAdd ? [{ kind: "new" as const }] : []),
   ];
+
   const open = items.length > 0 && !dismissed;
 
   const pick = (item: (typeof items)[number]) => {
@@ -176,14 +181,17 @@ export const OrganizationPicker = ({
             if (!items.length) {
               return;
             }
+
             if (!open) {
               // ArrowDown or Enter reopens the list after Escape or a blur.
               if (e.key === "ArrowDown" || e.key === "Enter") {
                 e.preventDefault();
                 setDismissed(false);
               }
+
               return;
             }
+
             if (e.key === "ArrowDown") {
               e.preventDefault();
               setActive((a) => (a + 1) % items.length);

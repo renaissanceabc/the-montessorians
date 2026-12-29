@@ -15,9 +15,11 @@ const years = (profile: ProfileSummary) => {
   if (profile.birthYear && profile.deathYear) {
     return `${profile.birthYear}–${profile.deathYear}`;
   }
+
   if (profile.birthYear) {
     return `b. ${profile.birthYear}`;
   }
+
   return profile.deathYear ? `d. ${profile.deathYear}` : "";
 };
 
@@ -49,9 +51,11 @@ const ProfileListItem = ({
   hideOrganization?: string;
 }) => {
   const isContributor = profile.kinds.includes("contributor");
+
   const orgs = (isContributor ? profile.affiliations : profile.schools).filter(
     (o) => o.organization !== hideOrganization
   );
+
   const OrgIcon = isContributor ? Building2Icon : GraduationCapIcon;
   const lifespan = years(profile);
   const works = profile.contributionCount;
@@ -60,6 +64,7 @@ const ProfileListItem = ({
   const moreFromMd = profile.tags.length - TAGS_SHOWN;
 
   const meta: { key: string; node: ReactNode }[] = [];
+
   if (orgs.length > 0) {
     meta.push({
       key: "org",
@@ -75,6 +80,7 @@ const ProfileListItem = ({
       ),
     });
   }
+
   if (isContributor && works > 0) {
     meta.push({
       key: "works",

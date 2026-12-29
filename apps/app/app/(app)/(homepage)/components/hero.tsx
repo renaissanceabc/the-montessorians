@@ -48,4 +48,5 @@ const Hero = ({ dailyProfile }: { dailyProfile: Profile | null }) => (
     <FeaturedProfile dailyProfile={dailyProfile} />
   </section>
 );
+
 export default Hero;

@@ -25,6 +25,7 @@ export const initializeSentry = (): ReturnType<typeof init> =>
     replaysSessionSampleRate: 0.1,
     transport(options: Parameters<typeof makeFetchTransport>[0]) {
       const transport = makeFetchTransport(options);
+
       return {
         ...transport,
         send(envelope: Envelope) {

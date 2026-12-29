@@ -25,4 +25,5 @@ const Contributors = () => (
     tags={[]}
   />
 );
+
 export default Contributors;

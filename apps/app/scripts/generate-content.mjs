@@ -42,6 +42,7 @@ const tagRedirects = () =>
       source: `/tags/${alias}`,
     }))
   );
+
 const SCHEMA_PATH = path.join(REPO_ROOT, "profile.schema.json");
 const ORG_SCHEMA_PATH = path.join(REPO_ROOT, "organization.schema.json");
 
@@ -72,6 +73,7 @@ const SUBMISSION_FIELDS = [
   ["sources", "both"],
   ["links", "both"],
 ];
+
 // Required to submit (the profile schema's own `required` also includes id and
 // slug, which maintainers and the form set).
 const SUBMISSION_REQUIRED = new Set(["name", "kind", "tagline", "tags", "sources"]);
@@ -81,24 +83,31 @@ const resolveRef = (schema, node) =>
 
 const describeType = (schema, rawNode) => {
   const node = resolveRef(schema, rawNode);
+
   if (rawNode?.$ref?.endsWith("/year")) {
     return "year";
   }
+
   if (node?.oneOf) {
     return "text or list";
   }
+
   if (node?.type === "array") {
     const item = resolveRef(schema, node.items);
+
     return item?.type === "object" ? "list of entries" : "list of text";
   }
+
   if (node?.type === "integer") {
     return "number";
   }
+
   return node?.format === "uri" ? "URL" : "text";
 };
 
 const allowedValues = (schema, rawNode) => {
   const node = resolveRef(schema, rawNode);
+
   return node?.enum ?? node?.items?.enum ?? node?.oneOf?.[0]?.enum ?? null;
 };
 
@@ -107,12 +116,16 @@ const schemaReference = (organizations) => {
   const schema = JSON.parse(fs.readFileSync(SCHEMA_PATH, "utf-8"));
   const vocabulary = load(fs.readFileSync(TAGS_PATH, "utf-8")) ?? [];
   const orgSlugs = organizations.map((o) => o.slug).toSorted();
+
   const describeChildren = (node) => {
     const item = resolveRef(schema, node?.items);
+
     if (item?.type !== "object") {
       return null;
     }
+
     const required = new Set(item.required);
+
     return Object.entries(item.properties).map(([key, child]) => ({
       description: resolveRef(schema, child)?.description ?? child.description ?? null,
       key,
@@ -121,8 +134,10 @@ const schemaReference = (organizations) => {
       values: key === "organization" ? orgSlugs : allowedValues(schema, child),
     }));
   };
+
   const fields = SUBMISSION_FIELDS.map(([key, appliesTo]) => {
     const node = schema.properties[key];
+
     return {
       appliesTo,
       description: node.description ?? null,
@@ -133,7 +148,9 @@ const schemaReference = (organizations) => {
       values: key === "tags" ? vocabulary.map((t) => t.slug) : allowedValues(schema, node),
     };
   });
+
   const submitted = new Set(SUBMISSION_FIELDS.map(([key]) => key));
+
   return {
     fields,
     maintainerOnly: Object.keys(schema.properties).filter((key) => !submitted.has(key)),
@@ -146,6 +163,7 @@ const ORGS_OUT_PATH = path.join(CONTENT_DIR, "organizations.generated.json");
 const CHANGES_OUT_PATH = path.join(CONTENT_DIR, "changes.generated.json");
 const REDIRECTS_OUT_PATH = path.join(CONTENT_DIR, "redirects.generated.json");
 const HEADERS_OUT_PATH = path.join(CONTENT_DIR, "headers.generated.json");
+
 // The CC0 image dataset lives at the repo root; copy it into the app's public
 // dir at build time so Next.js can serve it at /images/*. (A symlink here breaks
 // `vercel build`'s output collection — it resolves to a copy onto itself.)
@@ -159,6 +177,7 @@ const syncPublicImages = (slugs) => {
   fs.mkdirSync(PUBLIC_IMAGES_DIR, { recursive: true });
 
   const wanted = new Set(slugs.map((slug) => `${slug}.jpg`));
+
   for (const existing of fs.readdirSync(PUBLIC_IMAGES_DIR)) {
     if (!wanted.has(existing)) {
       fs.rmSync(path.join(PUBLIC_IMAGES_DIR, existing), { force: true });
@@ -170,6 +189,7 @@ const syncPublicImages = (slugs) => {
     const dest = path.join(PUBLIC_IMAGES_DIR, `${slug}.jpg`);
     const srcStat = fs.statSync(src);
     const destStat = fs.existsSync(dest) ? fs.statSync(dest) : null;
+
     // Skip the copy when size + mtime already match (avoids needless churn).
     if (!destStat || destStat.size !== srcStat.size || destStat.mtimeMs < srcStat.mtimeMs) {
       fs.copyFileSync(src, dest);
@@ -188,11 +208,13 @@ const logoFileFor = (slug) =>
 const syncPublicLogos = (names) => {
   fs.mkdirSync(PUBLIC_LOGOS_DIR, { recursive: true });
   const wanted = new Set(names);
+
   for (const existing of fs.readdirSync(PUBLIC_LOGOS_DIR)) {
     if (!wanted.has(existing)) {
       fs.rmSync(path.join(PUBLIC_LOGOS_DIR, existing), { force: true });
     }
   }
+
   for (const name of names) {
     fs.copyFileSync(path.join(LOGOS_DIR, name), path.join(PUBLIC_LOGOS_DIR, name));
   }
@@ -239,13 +261,16 @@ const recordDatesFor = (relativePaths) => {
   if (!hasFullHistory) {
     return null;
   }
+
   try {
     const [created] = relativePaths.flatMap(gitAddedDates).toSorted();
+
     const modified = execFileSync("git", ["log", "-1", "--format=%cI", "--", relativePaths[0]], {
       cwd: REPO_ROOT,
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
+
     // Uncommitted records (local edits) have no history yet.
     return created && modified ? { created, modified: toUtc(modified) } : null;
   } catch {
@@ -271,12 +296,14 @@ const addedAtFor = (file, previousSlugs = []) => {
       ]),
       // Committer dates carry their own UTC offsets, so sort by instant, not as strings.
     ].toSorted((a, b) => Date.parse(a) - Date.parse(b));
+
     if (dates.length > 0) {
       return dates[0];
     }
   } catch {
     // git unavailable (shallow clone / non-git build) — fall through
   }
+
   try {
     return fs.statSync(path.join(DATA_DIR, file)).mtime.toISOString();
   } catch {
@@ -289,9 +316,11 @@ const snakeToCamel = (value) => {
   if (value instanceof Date) {
     return value.toISOString().slice(0, 10);
   }
+
   if (Array.isArray(value)) {
     return value.map(snakeToCamel);
   }
+
   // Everything else YAML produces is a scalar or a plain mapping.
   if (value instanceof Object) {
     return Object.fromEntries(
@@ -301,6 +330,7 @@ const snakeToCamel = (value) => {
       ])
     );
   }
+
   return value;
 };
 
@@ -308,9 +338,11 @@ const snakeToCamel = (value) => {
 const writeIfChanged = (outPath, data) => {
   const json = `${JSON.stringify(data, null, 2)}\n`;
   const next = crypto.createHash("sha1").update(json).digest("hex");
+
   const prev = fs.existsSync(outPath)
     ? crypto.createHash("sha1").update(fs.readFileSync(outPath)).digest("hex")
     : null;
+
   if (next !== prev) {
     fs.writeFileSync(outPath, json);
   }
@@ -321,16 +353,20 @@ const loadOrganizations = () => {
   const ajv = new Ajv({ allErrors: true, strict: false });
   addFormats(ajv);
   const validate = ajv.compile(schema);
+
   const files = fs.existsSync(ORGS_DIR)
     ? fs
         .readdirSync(ORGS_DIR)
         .filter((f) => f.endsWith(".yaml"))
         .toSorted()
     : [];
+
   const errors = [];
   const orgs = [];
+
   for (const file of files) {
     const raw = load(fs.readFileSync(path.join(ORGS_DIR, file), "utf-8"));
+
     if (!validate(raw)) {
       errors.push(
         `organizations/${file}:\n${(validate.errors ?? [])
@@ -339,15 +375,18 @@ const loadOrganizations = () => {
       );
       continue;
     }
+
     orgs.push({
       ...snakeToCamel(raw),
       recordDates: recordDatesFor([`data/organizations/${file}`]),
     });
   }
+
   if (errors.length > 0) {
     console.error(`\n✖ Organization validation failed:\n\n${errors.join("\n\n")}\n`);
     process.exit(1);
   }
+
   return orgs.toSorted((a, b) => a.name.localeCompare(b.name));
 };
 
@@ -360,15 +399,20 @@ const authorityRedirects = (profiles, organizations, changes) => {
     ...profiles.map((p) => [p.id, `/${p.slug}`]),
     ...organizations.map((o) => [o.id, `/organizations/${o.slug}`]),
   ]);
+
   // The live id a merged id now points to.
   const liveId = (id, depth = 0) => {
     if (pathById.has(id)) {
       return id;
     }
+
     const merged = changes.find((c) => c.id === id && c.action === "merged");
+
     return merged && depth < 5 ? liveId(merged.replacedBy, depth + 1) : null;
   };
+
   const resolve = (id) => pathById.get(liveId(id)) ?? null;
+
   // Permanent URIs: /id/<id> → current page, as real 308s (a statically
   // rendered redirect would only be a meta refresh). Withdrawn ids fall through
   // to the /id/[id] page, which explains the withdrawal.
@@ -378,10 +422,12 @@ const authorityRedirects = (profiles, organizations, changes) => {
       .filter((c) => c.action === "merged")
       .map((c) => ({ destination: resolve(c.id), source: `/id/${c.id}` })),
   ];
+
   // A merged id's JSON-LD → the surviving record's JSON-LD.
   const dataRedirects = changes
     .filter((c) => c.action === "merged" && liveId(c.id))
     .map((c) => ({ destination: `/data/${liveId(c.id)}`, source: `/data/${c.id}` }));
+
   // An organization's old slug lived under /organizations, a person's at the root.
   const slugChanges = changes
     .filter((c) => c.action === "renamed" || c.action === "merged")
@@ -389,6 +435,7 @@ const authorityRedirects = (profiles, organizations, changes) => {
       destination: resolve(c.id),
       source: c.id.startsWith("tmo") ? `/organizations/${c.slug}` : `/${c.slug}`,
     }));
+
   return [...idRedirects, ...dataRedirects, ...slugChanges].filter(
     (r) => r.destination && r.destination !== r.source
   );
@@ -410,11 +457,13 @@ const authorityHeaders = (profiles, organizations) =>
 /** Slugs each id had before a rename, so its "added" date survives the rename. */
 const loadPreviousSlugs = () => {
   const previousSlugs = new Map();
+
   for (const change of load(fs.readFileSync(CHANGES_PATH, "utf-8")) ?? []) {
     if (change.action === "renamed") {
       previousSlugs.set(change.id, [...(previousSlugs.get(change.id) ?? []), change.slug]);
     }
   }
+
   return previousSlugs;
 };
 
@@ -449,10 +498,12 @@ const loadProfiles = () => {
     }
 
     const { slug } = raw;
+
     if (`${slug}.yaml` !== file) {
       errors.push(`${file}: slug "${slug}" does not match filename`);
       continue;
     }
+
     const hasImage = fs.existsSync(path.join(IMAGES_DIR, `${slug}.jpg`));
 
     const profile = snakeToCamel(raw);
@@ -482,13 +533,16 @@ const loadProfiles = () => {
 /** Set each organization's logoUrl and mirror the logos into public/. */
 const attachLogos = (organizations) => {
   const logoFiles = [];
+
   for (const org of organizations) {
     const logo = logoFileFor(org.slug);
     org.logoUrl = logo ? `/logos/${logo}` : null;
+
     if (logo) {
       logoFiles.push(logo);
     }
   }
+
   syncPublicLogos(logoFiles);
 };
 
@@ -498,16 +552,20 @@ const attachLogos = (organizations) => {
  */
 const denormalizeOrganizations = (profiles, organizations) => {
   const orgsBySlug = new Map(organizations.map((o) => [o.slug, o]));
+
   for (const profile of profiles) {
     for (const ref of [...(profile.schools ?? []), ...(profile.affiliations ?? [])]) {
       const org = orgsBySlug.get(ref.organization);
       ref.organizationName = org?.name ?? ref.organization;
+
       if (org?.shortName) {
         ref.organizationShortName = org.shortName;
       }
+
       if (org?.logoUrl) {
         ref.organizationLogoUrl = org.logoUrl;
       }
+
       // For directory search, which runs on the client.
       if (org?.nameVariants?.length) {
         ref.organizationNameVariants = org.nameVariants;

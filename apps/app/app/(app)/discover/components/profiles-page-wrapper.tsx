@@ -25,6 +25,7 @@ import ProfilesList from "./profiles-list";
 import { TagsPopover } from "./tags-popover";
 
 type OrderBy = NonNullable<getProfilesOptions["orderBy"]>;
+
 type SortBy = NonNullable<getProfilesOptions["sortBy"]>;
 
 // Single combined sort control: field + direction in one menu.
@@ -96,31 +97,38 @@ const ProfilesPageView = ({
 
   // Initial filter state comes from the URL so deep links work on a static page.
   const [search, setSearch] = useState(searchParams.get("q") ?? "");
+
   // SAFETY: DEFAULT_PROFILES_FILTERS always sets orderBy and sortBy. An unrecognized URL
   // value matches no SORT_OPTIONS entry and filterAndSortProfiles falls back to its default order.
   const [orderBy, setOrderBy] = useState<OrderBy>(
     (searchParams.get("orderBy") as OrderBy) || (DEFAULT_PROFILES_FILTERS.orderBy as OrderBy)
   );
+
   // SAFETY: DEFAULT_PROFILES_FILTERS always sets orderBy and sortBy. An unrecognized URL
   // value matches no SORT_OPTIONS entry and filterAndSortProfiles falls back to its default order.
   const [sortBy, setSortBy] = useState<SortBy>(
     (searchParams.get("sortBy") as SortBy) || (DEFAULT_PROFILES_FILTERS.sortBy as SortBy)
   );
+
   const [tags, setTags] = useState(searchParams.get("tags") ?? "");
+
   const [contributorFilters, setContributorFilters] = useState<ContributorFilters>({
     minContributions: Number(searchParams.get("min") ?? 0) || 0,
     organizations: splitList(searchParams.get("orgs")),
     roles: splitList(searchParams.get("roles")),
   });
+
   const [debouncedSearch] = useDebounce(search, 300);
 
   const sortOptions = SORT_OPTIONS.filter((o) => isContributors || o.orderBy !== "contributions");
+
   const sortValue: SortValue =
     sortOptions.find((o) => o.orderBy === orderBy && o.sortBy === sortBy)?.value ??
     SORT_OPTIONS[0].value;
 
   const handleSortChange = (value: string | null) => {
     const option = SORT_OPTIONS.find((o) => o.value === value);
+
     if (option) {
       setOrderBy(option.orderBy);
       setSortBy(option.sortBy);
@@ -147,30 +155,39 @@ const ProfilesPageView = ({
     if (!searchParams.sync) {
       return;
     }
+
     const params = new URLSearchParams();
+
     if (debouncedSearch) {
       params.set("q", debouncedSearch);
     }
+
     if (orderBy !== DEFAULT_PROFILES_FILTERS.orderBy) {
       params.set("orderBy", orderBy ?? "");
     }
+
     if (sortBy !== DEFAULT_PROFILES_FILTERS.sortBy) {
       params.set("sortBy", sortBy ?? "");
     }
+
     if (!isContributors && tags) {
       params.set("tags", tags);
     }
+
     if (isContributors) {
       if (contributorFilters.roles.length) {
         params.set("roles", contributorFilters.roles.join(","));
       }
+
       if (contributorFilters.organizations.length) {
         params.set("orgs", contributorFilters.organizations.join(","));
       }
+
       if (contributorFilters.minContributions) {
         params.set("min", String(contributorFilters.minContributions));
       }
     }
+
     const qs = params.toString();
     router.replace(`${basePath}${qs ? `?${qs}` : ""}`, { scroll: false });
   }, [
@@ -188,6 +205,7 @@ const ProfilesPageView = ({
   const tagSlugs = splitList(tags);
   const tagLabel = (slug: string) => availableTags.find((t) => t.slug === slug)?.label ?? slug;
   const orgName = (slug: string) => affiliationOptions.find((o) => o.slug === slug)?.name ?? slug;
+
   const chips = isContributors
     ? [
         ...contributorFilters.roles.map((role) => ({
@@ -295,6 +313,7 @@ const ProfilesPageView = ({
 
 const ProfilesPageWithUrl = (props: ProfilesPageWrapperProps) => {
   const searchParams = useSearchParams();
+
   return (
     <ProfilesPageView
       {...props}

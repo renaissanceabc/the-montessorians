@@ -23,4 +23,5 @@ const Alumni = () => (
     tags={getAllTags(DEFAULT_TAGS_FILTERS, "alum").data}
   />
 );
+
 export default Alumni;

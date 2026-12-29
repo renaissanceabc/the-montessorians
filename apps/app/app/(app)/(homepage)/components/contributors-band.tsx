@@ -29,6 +29,7 @@ const ContributorsBand = ({ contributors }: { contributors: ProfileSummary[] }) 
       <ul className="flex gap-2 max-sm:-mx-(--gutter) max-sm:overflow-x-auto max-sm:px-(--gutter) max-sm:[scrollbar-width:none] sm:grid sm:grid-cols-3 sm:gap-y-6 md:grid-cols-6 max-sm:[&::-webkit-scrollbar]:hidden">
         {contributors.map((profile) => {
           const [role] = profile.roles;
+
           return (
             <li className="w-[84px] shrink-0 sm:w-auto" key={profile.slug}>
               <Link
@@ -60,4 +61,5 @@ const ContributorsBand = ({ contributors }: { contributors: ProfileSummary[] }) 
     </section>
   );
 };
+
 export default ContributorsBand;

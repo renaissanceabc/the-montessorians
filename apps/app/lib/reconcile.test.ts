@@ -49,6 +49,7 @@ const candidates: Candidate[] = [
 const batch = (queries: Record<string, ReconQuery>) => {
   const outcome = reconcileBatch(JSON.stringify(queries), candidates);
   assert.equal(outcome.ok, true, outcome.ok ? "" : outcome.error);
+
   return outcome.ok ? outcome.results : {};
 };
 
@@ -107,10 +108,12 @@ describe("reconciliation service", () => {
     const people = reconcile({ query: "Montessori", type: "Person" }, candidates).result;
     assert.ok(people.length > 0);
     assert.ok(people.every((r) => r.type[0]?.id === "Person"));
+
     const orgs = reconcile(
       { query: "Association Montessori Internationale", type: ["Organization"] },
       candidates
     ).result;
+
     assert.deepEqual(
       orgs.map((r) => r.id),
       ["tm0000004"]
@@ -126,6 +129,7 @@ describe("reconciliation service", () => {
       { properties: [{ pid: "birth_year", v: 1870 }], query: "Maria Montessori" },
       candidates
     );
+
     assert.equal(result[0].id, "tm0000001");
     assert.equal(result[0].score, 100);
     assert.equal(result[0].match, true);
@@ -139,6 +143,7 @@ describe("reconciliation service", () => {
       { properties: [{ pid: "birthDate", v: "1965-03-01" }], query: "Maria Montessori" },
       candidates
     );
+
     assert.equal(result[0].id, "tm0000003");
   });
 
@@ -149,6 +154,7 @@ describe("reconciliation service", () => {
       names: ["Jane Doe"],
       type: "Person" as const,
     }));
+
     assert.equal(reconcile({ query: "Jane Doe" }, many).result.length, 5);
     assert.equal(reconcile({ limit: 2, query: "Jane Doe" }, many).result.length, 2);
     assert.equal(reconcile({ limit: 1000, query: "Jane Doe" }, many).result.length, MAX_LIMIT);
@@ -161,6 +167,7 @@ describe("reconciliation service", () => {
       q1: { query: "AMI", type: "Organization" },
       q2: { query: "Nobody Atall" },
     });
+
     assert.deepEqual(Object.keys(results), ["q0", "q1", "q2"]);
     assert.equal(results.q1.result[0].id, "tm0000004");
     assert.deepEqual(results.q2.result, []);
@@ -183,6 +190,7 @@ describe("reconciliation service", () => {
     const queries = Object.fromEntries(
       Array.from({ length: MAX_QUERIES + 1 }, (_, i) => [`q${i}`, { query: "Maria" }])
     );
+
     const outcome = reconcileBatch(JSON.stringify(queries), candidates);
     assert.equal(outcome.ok, false);
     assert.match(outcome.ok ? "" : outcome.error, /at most 50 queries/u);
@@ -195,6 +203,7 @@ describe("reconciliation service", () => {
       JSON.stringify({ q0: { query: "a".repeat(MAX_QUERY_LENGTH + 1) } }),
       candidates
     );
+
     assert.equal(outcome.ok, false);
     assert.match(outcome.ok ? "" : outcome.error, /^q0\.query: /u);
   });
@@ -206,10 +215,12 @@ describe("reconciliation service", () => {
 
   test("the dataset's own records reconcile", () => {
     const dataset = getCandidates();
+
     const [top] = reconcile(
       { properties: [{ pid: "birth_year", v: "1870" }], query: "Montessori, Maria, 1870-1952" },
       dataset
     ).result;
+
     assert.equal(top.name, "Maria Montessori");
     assert.equal(top.match, true);
   });

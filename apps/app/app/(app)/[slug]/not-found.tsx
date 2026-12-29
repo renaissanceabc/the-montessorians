@@ -32,4 +32,5 @@ const NotFoundPage = () => (
     </Button>
   </Container>
 );
+
 export default NotFoundPage;

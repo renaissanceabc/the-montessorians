@@ -16,8 +16,10 @@ const PAGES = [
   "/data",
   "/about",
 ];
+
 const TARGETS =
   'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], [role="tab"], [role="checkbox"]';
+
 const MIN = 24;
 
 const collect = (page) =>
@@ -27,6 +29,7 @@ const collect = (page) =>
       const visible = (el) => {
         const r = el.getBoundingClientRect();
         const s = getComputedStyle(el);
+
         return (
           r.width > 0 &&
           r.height > 0 &&
@@ -35,19 +38,26 @@ const collect = (page) =>
           !el.closest('[aria-hidden="true"], [inert]')
         );
       };
+
       const inSentence = (el) => {
         if (el.tagName !== "A" || getComputedStyle(el).display !== "inline") {
           return false;
         }
+
         const block = el.closest("p, li, dd, td, blockquote, figcaption");
+
         if (!block) {
           return false;
         }
+
         const own = (el.textContent || "").trim().length;
+
         return (block.textContent || "").trim().length > own + 1;
       };
+
       return els.filter(visible).map((el) => {
         const r = el.getBoundingClientRect();
+
         return {
           h: r.height,
           inline: inSentence(el),
@@ -75,19 +85,24 @@ const collect = (page) =>
 const failures = (targets) => {
   const dist = (cx, cy, t) =>
     Math.hypot(Math.max(t.x - cx, 0, cx - (t.x + t.w)), Math.max(t.y - cy, 0, cy - (t.y + t.h)));
+
   return targets.filter((t, i) => {
     if (!t.small || t.inline) {
       return false;
     }
+
     const cx = t.x + t.w / 2;
     const cy = t.y + t.h / 2;
+
     return targets.some((o, j) => {
       if (i === j) {
         return false;
       }
+
       if (dist(cx, cy, o) < MIN / 2) {
         return true;
       }
+
       return o.small && !o.inline && Math.hypot(cx - (o.x + o.w / 2), cy - (o.y + o.h / 2)) < MIN;
     });
   });
@@ -96,8 +111,10 @@ const failures = (targets) => {
 const [base] = process.argv.slice(2);
 const browser = await chromium.launch();
 const out = {};
+
 for (const path of PAGES) {
   const result = { errors: [] };
+
   for (const width of [320, 375, 1280]) {
     const page = await browser.newPage({ viewport: { height: 800, width } });
     page.on("pageerror", (e) => result.errors.push(`${width}: ${e.message.slice(0, 120)}`));
@@ -107,9 +124,11 @@ for (const path of PAGES) {
     );
     const res = await page.goto(base + path, { timeout: 90_000, waitUntil: "networkidle" });
     result.status = res?.status();
+
     const overflow = await page.evaluate(
       () => document.scrollingElement.scrollWidth - document.documentElement.clientWidth
     );
+
     if (width === 375) {
       const targets = await collect(page);
       const failed = failures(targets);
@@ -120,14 +139,18 @@ for (const path of PAGES) {
         targets: targets.length,
       };
     }
+
     if (width === 1280) {
       result.desktop = await page.evaluate(() => {
         const box = (sel) => {
           const el = document.querySelector(sel);
+
           if (!el) {
             return null;
           }
+
           const r = el.getBoundingClientRect();
+
           return [
             Math.round(r.left),
             Math.round(r.top + scrollY),
@@ -135,6 +158,7 @@ for (const path of PAGES) {
             Math.round(r.height),
           ];
         };
+
         return {
           footer: box("footer"),
           h1: box("h1"),
@@ -144,10 +168,14 @@ for (const path of PAGES) {
         };
       });
     }
+
     result[`overflow${width}`] = overflow;
     await page.close();
   }
+
   out[path] = result;
 }
+
 await browser.close();
+
 console.log(JSON.stringify(out, null, 2));

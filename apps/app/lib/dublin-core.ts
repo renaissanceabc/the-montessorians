@@ -32,9 +32,11 @@ export const dublinCoreMeta = ({
     "dc.title": title,
     "dc.type": "Dataset",
   };
+
   if (dates) {
     meta["dc.date.created"] = dates.created;
     meta["dc.date.modified"] = dates.modified;
   }
+
   return meta;
 };

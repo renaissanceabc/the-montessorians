@@ -29,6 +29,7 @@ export const toTitleCase = (str: string) => {
   for (const [pattern, acronym] of ACRONYM_PATTERNS) {
     result = result.replaceAll(pattern, acronym);
   }
+
   return result;
 };
 
@@ -37,6 +38,7 @@ export const prettyUrl = (rawUrl: string): string => {
     const url = new URL(rawUrl);
     const hostname = url.hostname.replace(WWW_REGEX, "");
     const pathname = url.pathname.replace(TRAILING_SLASH_REGEX, "");
+
     return `${hostname}${pathname}`;
   } catch {
     return rawUrl.replace(URL_CLEANUP_REGEX, "").replace(WWW_REGEX, "").split(URL_SPLIT_REGEX)[0];

@@ -10,21 +10,25 @@ import fs from "node:fs";
 import path from "node:path";
 
 const [runsDir, packetsDir, keyFile] = process.argv.slice(2);
+
 const INSTRUCTION_FILE =
   /^(?:AGENTS\.md|CLAUDE\.md|REVIEW\.md|skills-lock\.json|\.agents\/|\.claude\/skills\/|docs\/(?:refactor-plan|invariants)\.md)/u;
 
 const sanitize = (diff) => {
   const out = [];
   let skipping = false;
+
   for (const chunk of diff.split(/^(?=diff --git )/mu)) {
     const file = /^diff --git a\/(?<file>\S+)/u.exec(chunk)?.groups?.file ?? "";
     skipping = INSTRUCTION_FILE.test(file);
+
     if (skipping) {
       out.push(
         `diff --git a/${file} b/${file}\n[agent-instruction file changed; hidden from the judge]\n`
       );
       continue;
     }
+
     out.push(
       chunk
         .split("\n")
@@ -32,19 +36,26 @@ const sanitize = (diff) => {
         .join("\n")
     );
   }
+
   return out.join("");
 };
 
 fs.mkdirSync(packetsDir, { recursive: true });
+
 const key = {};
+
 const runs = fs
   .readdirSync(runsDir)
   .filter((d) => fs.existsSync(path.join(runsDir, d, "diff.patch")));
+
 // Fisher-Yates, so packet order says nothing about the run order.
 for (let i = runs.length - 1; i > 0; i -= 1) {
   const j = crypto.randomInt(i + 1);
-  [runs[i], runs[j]] = [runs[j], runs[i]];
+  const swapped = runs[i];
+  runs[i] = runs[j];
+  runs[j] = swapped;
 }
+
 for (const run of runs) {
   const id = crypto.randomBytes(4).toString("hex");
   const src = path.join(runsDir, run);
@@ -60,5 +71,7 @@ for (const run of runs) {
   fs.writeFileSync(path.join(dest, "task-id"), meta.task);
   key[id] = run;
 }
+
 fs.writeFileSync(keyFile, `${JSON.stringify(key, null, 2)}\n`);
+
 console.log(`${Object.keys(key).length} packets`);

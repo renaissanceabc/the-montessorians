@@ -67,6 +67,7 @@ export const ContributorFiltersPopover = ({
 
   const onOpenChange = (next: boolean) => {
     setOpen(next);
+
     if (next) {
       setDraft(applied);
       setOrgSearch("");
@@ -77,6 +78,7 @@ export const ContributorFiltersPopover = ({
     "h-9 cursor-pointer border-transparent bg-transparent font-normal shadow-none hover:bg-black/5 data-popup-open:bg-black/5",
     appliedCount > 0 && "font-medium"
   );
+
   const triggerLabel = (
     <>
       <SlidersHorizontalIcon className="size-4" />
@@ -114,6 +116,7 @@ export const ContributorFiltersPopover = ({
           <div className="flex flex-wrap gap-1">
             {CONTRIBUTOR_ROLES.map((role) => {
               const on = draft.roles.includes(role);
+
               return (
                 <button
                   aria-pressed={on}

@@ -46,4 +46,5 @@ const NotFoundPage = () => (
     </div>
   </Container>
 );
+
 export default NotFoundPage;

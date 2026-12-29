@@ -40,6 +40,7 @@ const respond = (
       headers: { "Content-Type": "application/javascript", ...CORS },
     });
   }
+
   return NextResponse.json(body, { headers: CORS });
 };
 
@@ -48,19 +49,25 @@ const handle = (request: Request, queries: string | null, jsonpCallback: string 
     // The service manifest is static; don't count it against the limit.
     return respond(manifest(), jsonpCallback);
   }
+
   const rate = limiter.check(clientIp(request));
+
   if (!rate.allowed) {
     return tooManyRequests(rate, CORS);
   }
+
   const outcome = reconcileBatch(queries);
+
   if (!outcome.ok) {
     return badRequest(outcome.error);
   }
+
   return respond(outcome.results, jsonpCallback);
 };
 
 const getHandler = (request: NextRequest) => {
   const { searchParams } = request.nextUrl;
+
   return handle(request, searchParams.get("queries"), searchParams.get("callback"));
 };
 
@@ -74,13 +81,18 @@ const postHandler = async (request: Request) => {
       { headers: CORS, status: 413 }
     );
   }
+
   const contentType = request.headers.get("content-type") ?? "";
+
   if (contentType.includes("application/json")) {
     const body = await request.json().catch(() => null);
+
     return handle(request, body?.queries ? JSON.stringify(body.queries) : null, null);
   }
+
   const form = await request.formData().catch(() => null);
   const queries = form?.get("queries");
+
   // A file uploaded as "queries" is ignored; only a text field is read.
   return handle(request, queries instanceof Blob ? null : (queries ?? null), null);
 };

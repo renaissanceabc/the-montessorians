@@ -49,14 +49,18 @@ const jsonLdResponse = (body: RecordJsonLd, status = 200) =>
 export const GET = async (_request: Request, { params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
   const resolved = resolveId(id);
+
   if (resolved?.kind === "person") {
     return jsonLdResponse(personJsonLd(resolved.profile));
   }
+
   if (resolved?.kind === "organization") {
     return jsonLdResponse(organizationJsonLd(resolved.organization));
   }
+
   if (resolved?.kind === "withdrawn") {
     const { change } = resolved;
+
     return jsonLdResponse(
       {
         "@context": "https://schema.org",
@@ -68,5 +72,6 @@ export const GET = async (_request: Request, { params }: { params: Promise<{ id:
       410
     );
   }
+
   return new Response(null, { status: 404 });
 };

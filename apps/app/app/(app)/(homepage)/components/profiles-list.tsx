@@ -23,4 +23,5 @@ const ProfilesHomepageList = ({ profiles }: { profiles: ProfileSummary[] }) => {
     </ul>
   );
 };
+
 export default ProfilesHomepageList;

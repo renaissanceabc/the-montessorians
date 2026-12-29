@@ -144,4 +144,5 @@ const Data = () => {
     </Container>
   );
 };
+
 export default Data;

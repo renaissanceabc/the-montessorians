@@ -48,4 +48,5 @@ const TagsPage = () => {
     </Container>
   );
 };
+
 export default TagsPage;

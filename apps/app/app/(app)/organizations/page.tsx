@@ -34,4 +34,5 @@ const Organizations = () => {
 
   return <OrganizationsDirectory counts={getDirectoryCounts()} organizations={organizations} />;
 };
+
 export default Organizations;

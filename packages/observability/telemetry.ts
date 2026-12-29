@@ -16,6 +16,7 @@ import { routes } from "./log";
 class RouteProcessor extends BatchSpanProcessor {
   override onEnd(span: ReadableSpan) {
     const status = span.attributes["http.response.status_code"];
+
     if (
       span.instrumentationScope.name !== "montessorians.routes" ||
       !routes.some((route) => route === span.name) ||
@@ -27,6 +28,7 @@ class RouteProcessor extends BatchSpanProcessor {
     ) {
       return;
     }
+
     const { traceId, spanId, traceFlags } = span.spanContext();
     super.onEnd({
       attributes: { "http.response.status_code": status },
@@ -58,18 +60,37 @@ export const registerTelemetry = (
   if (globalThis.montessoriansTelemetry) {
     return;
   }
+
   const spans = new RouteProcessor(traces);
   registerOTel({
     instrumentations: [],
     serviceName: process.env.OTEL_SERVICE_NAME,
     spanProcessors: [spans],
   });
+
   // A private provider keeps unrelated SDK log records out of the export.
   const provider = new LoggerProvider({
-    processors: [new BatchLogRecordProcessor(logs)],
+    processors: [new BatchLogRecordProcessor({ exporter: logs })],
     resource: spans.resource,
   });
+
   const logger = provider.getLogger("montessorians");
+  // The log processor's forceFlush returns at once while another flush runs, so
+  // only one runs at a time. Requests that arrive meanwhile share the next one,
+  // which starts only after both exports settle, even when one of them fails.
+  let running: Promise<unknown> = Promise.resolve();
+  let next: Promise<void> | undefined;
+
+  const exportAll = async () => {
+    next = undefined;
+    const results = await Promise.allSettled([provider.forceFlush(), spans.forceFlush()]);
+    const failed = results.find((result) => result.status === "rejected");
+
+    if (failed) {
+      throw failed.reason;
+    }
+  };
+
   globalThis.montessoriansTelemetry = {
     emit(event, status) {
       logger.emit({
@@ -81,7 +102,12 @@ export const registerTelemetry = (
       });
     },
     async flush() {
-      await Promise.all([provider.forceFlush(), spans.forceFlush()]);
+      if (!next) {
+        next = running.then(exportAll);
+        running = next.catch(() => null);
+      }
+
+      await next;
     },
   };
 };

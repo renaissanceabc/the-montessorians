@@ -5,6 +5,7 @@ import { errorEvent } from "./sentry-event";
 it("retains the active trace ID and error location without request or exception content", () => {
   const sensitive = "private-fixture";
   const traceId = "a".repeat(32);
+
   const event = errorEvent(
     {
       breadcrumbs: [{ message: sensitive }],
@@ -32,6 +33,7 @@ it("retains the active trace ID and error location without request or exception 
     },
     traceId
   );
+
   expect(event.tags?.trace_id).toBe(traceId);
   expect(event.exception?.values?.[0]?.stacktrace?.frames?.[0]?.lineno).toBe(42);
   expect(JSON.stringify(event)).not.toContain(sensitive);

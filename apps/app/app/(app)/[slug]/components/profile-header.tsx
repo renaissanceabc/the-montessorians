@@ -10,12 +10,15 @@ const yearRange = (from?: number, to?: number) => {
   if (from && to) {
     return from === to ? `${from}` : `${from}–${to}`;
   }
+
   if (from) {
     return `Since ${from}`;
   }
+
   if (to) {
     return `Until ${to}`;
   }
+
   return "";
 };
 

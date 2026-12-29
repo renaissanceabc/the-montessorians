@@ -32,4 +32,5 @@ const ProfilesList = ({
     </ul>
   );
 };
+
 export default ProfilesList;

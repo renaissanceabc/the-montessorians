@@ -77,34 +77,45 @@ const checkRoute = (route, viewport) => {
   run("wait", "--load", "networkidle");
   const problems = [];
   const state = pageState();
+
   if (!state.title || NOT_FOUND_TITLE_REGEX.test(state.title)) {
     problems.push(`bad title: "${state.title}"`);
   }
+
   if (state.overflow > 0) {
     problems.push(`scrolls sideways by ${state.overflow}px`);
   }
+
   const pageErrors = run("errors");
+
   if (pageErrors) {
     problems.push(`page errors:\n      ${pageErrors.replaceAll("\n", "\n      ")}`);
   }
+
   for (const line of consoleErrors()) {
     problems.push(`console: ${line}`);
   }
+
   const slug = route === "/" ? "home" : route.slice(1).replaceAll("/", "__");
   run("screenshot", path.join(OUT_DIR, viewport.name, `${slug}.png`));
+
   return problems;
 };
 
 fs.mkdirSync(path.join(OUT_DIR, "desktop"), { recursive: true });
+
 fs.mkdirSync(path.join(OUT_DIR, "phone"), { recursive: true });
 
 let failures = 0;
+
 try {
   for (const viewport of VIEWPORTS) {
     run("set", "viewport", String(viewport.width), String(viewport.height));
+
     for (const route of routes) {
       const problems = checkRoute(route, viewport);
       const label = `${viewport.name.padEnd(7)} ${route}`;
+
       if (problems.length > 0) {
         failures += 1;
         console.error(`✖ ${label}\n    ${problems.join("\n    ")}`);
@@ -118,6 +129,7 @@ try {
 }
 
 console.log(`\nScreenshots: ${path.relative(process.cwd(), OUT_DIR)}/`);
+
 if (failures > 0) {
   console.error(`${failures} page check(s) failed`);
   process.exit(1);

@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 const Agentation = dynamic(
   async () => {
     const mod = await import("agentation");
+
     return mod.Agentation;
   },
   {

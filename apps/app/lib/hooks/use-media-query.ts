@@ -7,6 +7,7 @@ export const useMediaQuery = (query: string) => {
     (onStoreChange: () => void) => {
       const result = matchMedia(query);
       result.addEventListener("change", onStoreChange);
+
       return () => result.removeEventListener("change", onStoreChange);
     },
     [query]

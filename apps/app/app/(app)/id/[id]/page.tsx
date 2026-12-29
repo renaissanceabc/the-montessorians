@@ -19,6 +19,7 @@ export const generateStaticParams = () => {
       .filter((c) => c.action !== "renamed")
       .map((c) => c.id),
   ];
+
   return ids.map((id) => ({ id }));
 };
 
@@ -26,6 +27,7 @@ export const dynamicParams = false;
 
 export const generateMetadata = async ({ params }: { params: Promise<{ id: string }> }) => {
   const { id } = await params;
+
   return createMetadata({
     description: `Permanent identifier ${id} in The Montessorians.`,
     robots: { follow: true, index: false },
@@ -47,6 +49,7 @@ const IdPage = async ({ params }: { params: Promise<{ id: string }> }) => {
   }
 
   const { change } = resolved;
+
   return (
     <Container className="flex flex-col items-start gap-4 pt-6 pb-24 lg:pt-8" size="reading">
       <p className="text-muted-foreground font-mono text-sm">{id}</p>
@@ -62,4 +65,5 @@ const IdPage = async ({ params }: { params: Promise<{ id: string }> }) => {
     </Container>
   );
 };
+
 export default IdPage;

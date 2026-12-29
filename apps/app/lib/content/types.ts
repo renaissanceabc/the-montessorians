@@ -2,6 +2,7 @@
 // These replace the tRPC/DB-inferred shapes that used to live in trpc/types.ts.
 
 export const EDUCATION_TYPES = ["montessori"] as const;
+
 export const LINK_TYPES = [
   "wikipedia",
   "website",
@@ -13,7 +14,9 @@ export const LINK_TYPES = [
   "youtube",
   "imdb",
 ] as const;
+
 export const PROFILE_KINDS = ["alum", "contributor"] as const;
+
 export const CONTRIBUTOR_ROLES = [
   "founder",
   "trainer",
@@ -22,6 +25,7 @@ export const CONTRIBUTOR_ROLES = [
   "author",
   "philosopher",
 ] as const;
+
 export const CONTRIBUTOR_ROLE_LABELS: Record<(typeof CONTRIBUTOR_ROLES)[number], string> = {
   author: "Author",
   founder: "Founder",
@@ -30,6 +34,7 @@ export const CONTRIBUTOR_ROLE_LABELS: Record<(typeof CONTRIBUTOR_ROLES)[number],
   researcher: "Researcher",
   trainer: "Trainer",
 };
+
 export const SOURCE_TYPES = [
   "wikipedia",
   "article",
@@ -39,6 +44,7 @@ export const SOURCE_TYPES = [
   "personal-knowledge",
   "other",
 ] as const;
+
 export const CONTRIBUTION_TYPES = [
   "book",
   "article",
@@ -48,6 +54,7 @@ export const CONTRIBUTION_TYPES = [
   "media",
   "other",
 ] as const;
+
 export const ORGANIZATION_TYPES = [
   "school",
   "training-center",
@@ -59,13 +66,21 @@ export const ORGANIZATION_TYPES = [
 ] as const;
 
 export type EducationType = (typeof EDUCATION_TYPES)[number];
+
 export type LinkType = (typeof LINK_TYPES)[number];
+
 export type ProfileKind = (typeof PROFILE_KINDS)[number];
+
 export type ContributorRole = (typeof CONTRIBUTOR_ROLES)[number];
+
 export type SourceType = (typeof SOURCE_TYPES)[number];
+
 export type ContributionType = (typeof CONTRIBUTION_TYPES)[number];
+
 export type OrganizationType = (typeof ORGANIZATION_TYPES)[number];
+
 export type Verification = "verified" | "reported" | "confirmed" | "unverified";
+
 export type RecordStatus = "provisional" | "reviewed";
 
 /** ISO timestamps of the commits that created and last changed a record file. */
@@ -140,6 +155,7 @@ export const RELATIONS = [
   "advisee",
   "colleague",
 ] as const;
+
 export type Relation = (typeof RELATIONS)[number] | "coauthor";
 
 /** As recorded in YAML: how `person` relates to the record's own person. */
@@ -338,6 +354,7 @@ export interface ProfilePage {
 }
 
 export type Tag = ProfileTag;
+
 export type TagWithCount = ProfileTag & { profileCount: number };
 
 /** Display names for each link type. */

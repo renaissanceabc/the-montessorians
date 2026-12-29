@@ -15,8 +15,10 @@ import { slugify, submissionSchema, submissionToYaml, yamlToSubmission } from ".
 import type { Submission, YamlMap } from "./submission";
 
 const word = fc.stringMatching(/^[A-Za-z][a-z]{1,9}$/u);
+
 const words = (max: number) =>
   fc.array(word, { maxLength: max, minLength: 1 }).map((w) => w.join(" "));
+
 // Free text that YAML has to quote: colons, hashes, quotes, leading dashes, accents.
 const tricky = fc
   .array(
@@ -28,6 +30,7 @@ const tricky = fc
   )
   .map((parts) => parts.join(" ").trim())
   .filter((t) => t.length >= 3 && !t.endsWith("."));
+
 const httpsUrl = fc.webUrl({ validSchemes: ["https"] });
 
 const source = fc.oneof(
@@ -72,9 +75,11 @@ test("valid submissions parse back from their YAML with the same answers", () =>
       assert.deepEqual(defined(again.sources), defined(s.sources));
       assert.deepEqual(defined(again.links), defined(s.links));
       assert.deepEqual(again.quotes, s.quotes);
+
       if (s.kinds.includes("contributor")) {
         assert.deepEqual(again.roles, s.roles);
       }
+
       // Tags are stored as slugs, and stay put from then on.
       assert.deepEqual(
         submissionSchema.parse(yamlToSubmission(submissionToYaml(again))).tags,
@@ -107,9 +112,11 @@ test("an incomplete draft becomes YAML with blank required keys, never placehold
         const text = submissionToYaml({ ...draft, name, tagline } as Submission, { draft: true });
         // SAFETY: submissionToYaml always renders a mapping of plain YAML values.
         const doc = load(text) as YamlMap;
+
         for (const key of ["name", "tagline", "tags"]) {
           assert.ok(key in doc, `${key} is listed`);
         }
+
         // The form gets back exactly what was typed: blanks stay blank.
         assert.equal(doc.name ?? "", name);
         assert.equal(doc.tagline ?? "", tagline);

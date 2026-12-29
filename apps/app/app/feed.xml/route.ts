@@ -33,13 +33,16 @@ export const GET = () => {
     // Dates carry different UTC offsets, so compare instants, not strings.
     .toSorted((a, b) => compareInstants(b.addedAt, a.addedAt) || a.name.localeCompare(b.name))
     .slice(0, FEED_SIZE);
+
   const updated = profiles[0]?.addedAt ?? new Date(0).toISOString();
 
   const entries = profiles.map((p) => {
     const url = `${siteUrl}/${p.slug}`;
+
     const categories = p.tags
       .map((t) => `    <category term="${escapeXml(t.slug)}" label="${escapeXml(t.label)}"/>`)
       .join("\n");
+
     return `  <entry>
     <id>${escapeXml(idUrl(p.id))}</id>
     <title>${escapeXml(p.name)}</title>

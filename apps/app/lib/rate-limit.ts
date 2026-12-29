@@ -46,18 +46,23 @@ export const createRateLimiter = ({
     if (hits.size > SWEEP_THRESHOLD) {
       sweep(now);
     }
+
     const recent = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+
     if (recent.length >= limit) {
       hits.set(key, recent);
       const [oldest] = recent;
+
       return {
         allowed: false,
         remaining: 0,
         retryAfter: Math.max(1, Math.ceil((oldest + windowMs - now) / 1000)),
       };
     }
+
     recent.push(now);
     hits.set(key, recent);
+
     return { allowed: true, remaining: limit - recent.length, retryAfter: 0 };
   };
 
@@ -100,24 +105,31 @@ export class BodyTooLargeError extends Error {
  */
 export const readBodyWithLimit = async (request: Request, maxBytes: number): Promise<string> => {
   const declared = Number(request.headers.get("content-length"));
+
   if (Number.isFinite(declared) && declared > maxBytes) {
     throw new BodyTooLargeError(maxBytes);
   }
+
   if (!request.body) {
     return "";
   }
+
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
+
   while (total <= maxBytes) {
     // oxlint-disable-next-line no-await-in-loop -- a stream is read chunk by chunk
     const { done, value } = await reader.read();
+
     if (done) {
       return new TextDecoder().decode(Buffer.concat(chunks));
     }
+
     total += value.byteLength;
     chunks.push(value);
   }
+
   // Stop the upload; the rest of the body is never read.
   await reader.cancel();
   throw new BodyTooLargeError(maxBytes);
