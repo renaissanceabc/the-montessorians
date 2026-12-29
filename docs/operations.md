@@ -4,9 +4,11 @@ Settings that live in the Vercel dashboard rather than in the repo, and why they
 
 ## Skipped builds
 
-`apps/app/vercel.json` sets Vercel's ignore step to `apps/app/scripts/vercel-ignore.sh`. It asks `turbo query affected` whether the app's `build` task changed since the branch's last good deployment, so the inputs in `turbo.json` decide: the app, the workspace packages it uses, the lockfile, `data/`, `images/`, and the schemas. It also builds when `bunfig.toml` or the root `package.json` (other than dev dependencies and the catalog, which the lockfile covers) changes. Docs, CI, and repo tooling skip.
+`apps/app/vercel.json` runs `apps/app/scripts/vercel-ignore.sh` before installation. Only a preview with changes confined to the root `README.md` and `CONTRIBUTING.md`, Markdown under `docs/`, or `.yml` workflows under `.github/workflows/` can skip. Everything else builds, including catalog and lockfile updates, shared packages, configuration, data, images, and schemas.
 
-A skipped deployment shows as canceled in Vercel and reports a passing `Vercel` check on GitHub, so it doesn't block a merge. The first deployment of a branch compares against where it left `develop`. A redeploy of the same commit always builds, so redeploying to pick up new env values still works. When it can't tell, it builds. The deployment's build log prints the reason on a `Building:` or `Skipping:` line.
+The script compares the entire tree at the branch’s last successful deployment (`VERCEL_GIT_PREVIOUS_SHA`) with the checked-out deployment commit. An earlier app change still triggers a build even if the latest commit only edits docs. First deployments, redeploys, `main`, production, custom targets, merges, rewritten or incomplete history, empty diffs, and Git errors all build.
+
+The build log prints `Building:` or `Skipping:` with the reason. A skip exits 0, which cancels the build in Vercel and reports a passing `Vercel` check on GitHub. Exit 1 proceeds with the build.
 
 ## Rate limits (Vercel Firewall)
 
