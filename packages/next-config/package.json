@@ -11,6 +11,7 @@
     "next": "catalog:"
   },
   "devDependencies": {
-    "@montessorians/typescript-config": "workspace:*"
+    "@montessorians/typescript-config": "workspace:*",
+    "@types/node": "catalog:"
   }
 }

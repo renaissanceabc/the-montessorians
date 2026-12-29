@@ -93,6 +93,7 @@
       },
       "devDependencies": {
         "@montessorians/typescript-config": "workspace:*",
+        "@types/node": "catalog:",
       },
     },
     "packages/observability": {
