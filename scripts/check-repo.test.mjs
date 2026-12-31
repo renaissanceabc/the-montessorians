@@ -7,6 +7,10 @@ import { test } from "node:test";
 
 import { bunPinProblems, findProseDashes } from "./check-repo.mjs";
 
+test("verification server ownership and shutdown", () => {
+  execFileSync("python3", ["-B", ".agents/skills/verify-montessorians/scripts/test_control.py"]);
+});
+
 const flagged = [
   ["em dash in JSX text", "<p>Alumni — and more</p>"],
   ["unspaced em dash", "<p>Alumni—and more</p>"],
