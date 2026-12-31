@@ -1,8 +1,13 @@
 /* oxlint-disable no-template-curly-in-string -- the fixtures are source code */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 
 import { bunPinProblems, findProseDashes } from "./check-repo.mjs";
+
+test("verification server ownership and shutdown", () => {
+  execFileSync("python3", ["-B", ".agents/skills/verify-montessorians/scripts/test_control.py"]);
+});
 
 const flagged = [
   ["em dash in JSX text", "<p>Alumni — and more</p>"],
