@@ -1,5 +1,15 @@
 # app
 
+## [0.6.2](https://github.com/renaissanceabc/the-montessorians/compare/v0.6.1...v0.6.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* build Vercel previews when deployment inputs may have changed ([#124](https://github.com/renaissanceabc/the-montessorians/issues/124)) ([e648049](https://github.com/renaissanceabc/the-montessorians/commit/e6480491afdfc0c8c7995acdb096c60c75d3cef5))
+* prevent ambiguous matches and enforce permanent ID checks ([#123](https://github.com/renaissanceabc/the-montessorians/issues/123)) ([3562b23](https://github.com/renaissanceabc/the-montessorians/commit/3562b23dbddac50f9cfa96cbd5d4c5612c5873ba))
+* update js-yaml and both ws release lines ([#128](https://github.com/renaissanceabc/the-montessorians/issues/128)) ([a3fc2fe](https://github.com/renaissanceabc/the-montessorians/commit/a3fc2fe63b7e6c28cd7404547f09b2e2f8cf19c4))
+* verify local server ownership before checking or stopping a run ([#126](https://github.com/renaissanceabc/the-montessorians/issues/126)) ([007196e](https://github.com/renaissanceabc/the-montessorians/commit/007196e95266aa6e45220895dc3d009063d91f5f))
+
 ## [0.6.1](https://github.com/renaissanceabc/the-montessorians/compare/v0.6.0...v0.6.1) (2026-12-29)
 
 
