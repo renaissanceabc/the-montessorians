@@ -17,6 +17,7 @@
       "packages/*"
     ],
     "catalog": {
+      "@all-contributors/cli": "^7.2.2",
       "@commitlint/cli": "^21.3.0",
       "@commitlint/config-conventional": "^21.0.2",
       "@opentelemetry/api": "1.9.1",
@@ -29,16 +30,15 @@
       "@vercel/otel": "2.3.0",
       "@next/bundle-analyzer": "16.5.3",
       "@sentry/nextjs": "^10.32.1",
-      "@tailwindcss/postcss": "^4",
+      "@tailwindcss/postcss": "^4.3.5",
       "@tailwindcss/typography": "^0.5.20",
       "@types/bun": "^1.5.0",
       "@types/js-yaml": "^4.0.9",
-      "@types/node": "^25.0.6",
+      "@types/node": "^24.19.5",
       "@types/react": "^19.3.4",
       "@types/react-dom": "^19.3.0",
       "ajv": "^8.20.0",
       "ajv-formats": "^3.0.1",
-      "all-contributors-cli": "^6.26.1",
       "class-variance-authority": "^0.7.1",
       "date-fns": "^4.4.0",
       "import-in-the-middle": "3.7.2",
@@ -54,11 +54,11 @@
       "require-in-the-middle": "8.0.1",
       "server-only": "^0.0.1",
       "sonner": "^2.0.8",
-      "tailwindcss": "^4",
+      "tailwindcss": "^4.3.5",
       "turbo": "^2.11.17",
       "tw-animate-css": "^1.5.0",
-      "typescript": "^5.9.3",
-      "ultracite": "8.4.1",
+      "typescript": "^7.1.2",
+      "ultracite": "8.4.2",
       "use-debounce": "^10.1.3",
       "zod": "^4.3.5"
     }
@@ -89,6 +89,7 @@
     "fix": "ultracite fix"
   },
   "devDependencies": {
+    "@all-contributors/cli": "catalog:",
     "@commitlint/cli": "catalog:",
     "@commitlint/config-conventional": "catalog:",
     "@montessorians/typescript-config": "workspace:*",
@@ -98,7 +99,6 @@
     "agent-browser": "^0.45.1",
     "ajv": "catalog:",
     "ajv-formats": "catalog:",
-    "all-contributors-cli": "catalog:",
     "js-yaml": "catalog:",
     "lefthook": "^2.3.3",
     "oxfmt": "^0.84.0",
@@ -115,7 +115,7 @@
     "js-yaml": "4.3.3"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.22.0"
   },
   "packageManager": "bun@1.5.0"
 }

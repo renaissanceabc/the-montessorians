@@ -37,6 +37,11 @@ updates:
         versions: [">=0.300.0"]
       - dependency-name: "@opentelemetry/sdk-trace-base"
         versions: [">=3.0.0"]
+      # Types for the Node major production runs: the Vercel project is on 24.x.
+      # Newer types would let code call APIs that production lacks. Raise this
+      # and the catalog entry together when the Vercel project moves up.
+      - dependency-name: "@types/node"
+        versions: [">=25.0.0"]
   - package-ecosystem: github-actions
     directories:
       - /
