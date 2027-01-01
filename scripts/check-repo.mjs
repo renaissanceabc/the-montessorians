@@ -12,9 +12,12 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { load } from "js-yaml";
-import ts from "typescript";
+import * as ast from "typescript/ast";
+import { API } from "typescript/sync";
 
 const ROOT = path.resolve(import.meta.dirname, "..");
+
+const parser = new API({ cwd: ROOT });
 
 // The ruleset requires these job names (plus Vercel, which is the Vercel app's status).
 // Renaming one leaves every PR waiting on a check that never reports.
@@ -313,39 +316,42 @@ const part = (text, node) => ({ node, text: decodeDashEntities(text) });
 
 // Text that isn't prose can still carry prose attributes, such as aria-label.
 const queueAttributes = (node, queue) => {
-  if (ts.isJsxAttributes(node)) {
+  if (ast.isJsxAttributes(node)) {
     queue.push(node);
 
     return;
   }
 
-  ts.forEachChild(node, (child) => queueAttributes(child, queue));
+  node.forEachChild((child) => queueAttributes(child, queue));
 };
 
-const isElement = (node) => ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node);
+const isStringLiteralLike = (node) =>
+  ast.isStringLiteral(node) || ast.isNoSubstitutionTemplateLiteral(node);
+
+const isElement = (node) => ast.isJsxElement(node) || ast.isJsxSelfClosingElement(node);
 
 const writtenText = (node) => {
-  if (ts.isJsxText(node)) {
+  if (ast.isJsxText(node)) {
     return renderedJsxText(node.text);
   }
 
   const { expression } = node;
 
-  return expression && ts.isStringLiteralLike(expression) ? expression.text : null;
+  return expression && isStringLiteralLike(expression) ? expression.text : null;
 };
 
 // An element holding only an unpadded dash, such as <span>—</span>.
 const isDashField = (node) =>
-  ts.isJsxElement(node) &&
+  ast.isJsxElement(node) &&
   node.children.length === 1 &&
-  (ts.isJsxText(node.children[0]) || ts.isJsxExpression(node.children[0])) &&
+  (ast.isJsxText(node.children[0]) || ast.isJsxExpression(node.children[0])) &&
   EMPTY_VALUE_REGEX.test(decodeDashEntities(writtenText(node.children[0]) ?? ""));
 
 // Among elements with nothing rendered between them, not even a space, a dash field stands
 // alone, as in a grid. `null` marks the break on either side of it.
 const splitFields = (children) => {
   const onlyElements = children.every(
-    (child) => isElement(child) || (ts.isJsxText(child) && renderedJsxText(child.text) === "")
+    (child) => isElement(child) || (ast.isJsxText(child) && renderedJsxText(child.text) === "")
   );
 
   return onlyElements
@@ -355,12 +361,12 @@ const splitFields = (children) => {
 
 /** Line numbers in a TypeScript source where site prose uses a dash. */
 export const findProseDashes = (file, source) => {
-  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+  const tree = parser.createSourceFile(file, source).sourceFile;
   const lines = new Set();
 
   const report = (written, index) => {
     const { node, text } = written;
-    const start = ts.isJsxText(node) ? node.pos : node.getStart(tree);
+    const start = ast.isJsxText(node) ? node.pos : node.getStart(tree);
     const nth = text.slice(0, index).match(DASH_REGEX)?.length ?? 0;
     const match = [...source.slice(start, node.end).matchAll(WRITTEN_DASH_REGEX)][nth];
     lines.add(tree.getLineAndCharacterOfPosition(start + (match?.index ?? 0)).line + 1);
@@ -400,26 +406,26 @@ export const findProseDashes = (file, source) => {
   const render = (node, parts, queue) => {
     if (node === null) {
       parts.push({ text: BREAK });
-    } else if (ts.isJsxText(node)) {
+    } else if (ast.isJsxText(node)) {
       parts.push(part(renderedJsxText(node.text), node));
-    } else if (ts.isJsxExpression(node)) {
+    } else if (ast.isJsxExpression(node)) {
       // `{/* comment */}` renders nothing.
       if (!node.expression) {
         return;
       }
 
-      if (ts.isStringLiteralLike(node.expression)) {
+      if (isStringLiteralLike(node.expression)) {
         parts.push(part(node.expression.text, node.expression));
       } else {
         parts.push({ text: VALUE });
         queue.push(node.expression);
       }
-    } else if (ts.isJsxFragment(node)) {
+    } else if (ast.isJsxFragment(node)) {
       for (const child of splitFields(node.children)) {
         render(child, parts, queue);
       }
     } else {
-      const opening = ts.isJsxElement(node) ? node.openingElement : node;
+      const opening = ast.isJsxElement(node) ? node.openingElement : node;
       const tag = opening.tagName.getText(tree);
       const edge = BLOCK_TAGS.has(tag) ? [{ text: BREAK }] : [];
       parts.push(...edge);
@@ -430,7 +436,7 @@ export const findProseDashes = (file, source) => {
       } else {
         queue.push(opening.attributes);
 
-        if (ts.isJsxElement(node)) {
+        if (ast.isJsxElement(node)) {
           for (const child of splitFields(node.children)) {
             render(child, parts, queue);
           }
@@ -444,7 +450,7 @@ export const findProseDashes = (file, source) => {
   };
 
   const visit = (node) => {
-    if (ts.isJsxElement(node) || ts.isJsxSelfClosingElement(node) || ts.isJsxFragment(node)) {
+    if (ast.isJsxElement(node) || ast.isJsxSelfClosingElement(node) || ast.isJsxFragment(node)) {
       const parts = [];
       const queue = [];
       render(node, parts, queue);
@@ -457,7 +463,7 @@ export const findProseDashes = (file, source) => {
       return;
     }
 
-    if (ts.isTemplateExpression(node)) {
+    if (ast.isTemplateExpression(node)) {
       const parts = [part(node.head.text, node.head)];
 
       for (const span of node.templateSpans) {
@@ -470,13 +476,13 @@ export const findProseDashes = (file, source) => {
       return;
     }
 
-    if (ts.isStringLiteralLike(node)) {
+    if (isStringLiteralLike(node)) {
       check([part(node.text, node)], false);
 
       return;
     }
 
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
 
   visit(tree);

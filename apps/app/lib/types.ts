@@ -3,7 +3,6 @@
 
 export interface getProfilesOptions {
   limit?: number;
-  page?: number;
   orderBy?: "latest" | "trending" | "alphabetical" | "contributions";
   sortBy?: "asc" | "desc";
   search?: string;
@@ -23,27 +22,12 @@ export interface getTagsOptions {
   sortBy?: "asc" | "desc";
 }
 
-export const PROFILES_DEFAULTS: Required<
-  Pick<getProfilesOptions, "limit" | "page" | "orderBy" | "sortBy" | "tags">
-> = {
-  limit: 10,
-  orderBy: "latest",
-  page: 1,
-  sortBy: "desc",
-  tags: "",
-};
-
 export const DEFAULT_PROFILES_FILTERS: Pick<getProfilesOptions, "orderBy" | "sortBy"> = {
   orderBy: "latest",
   sortBy: "desc",
 };
 
 export const DEFAULT_TAGS_FILTERS: Pick<getTagsOptions, "orderBy" | "sortBy"> = {
-  orderBy: "alphabetical",
-  sortBy: "asc",
-};
-
-export const TAGS_DEFAULTS: Required<getTagsOptions> = {
   orderBy: "alphabetical",
   sortBy: "asc",
 };

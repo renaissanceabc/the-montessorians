@@ -182,11 +182,10 @@ export const reconcile = (q: ReconQuery, candidates: Candidate[] = getCandidates
 
       return score >= MIN_SCORE ? [{ c, score }] : [];
     })
-    .toSorted((a, b) => b.score - a.score)
-    .slice(0, limit);
+    .toSorted((a, b) => b.score - a.score);
 
   return {
-    result: scored.map(({ c, score }, i) => ({
+    result: scored.slice(0, limit).map(({ c, score }, i) => ({
       description: c.description,
       id: c.id,
       // Auto-match only a clear, unambiguous top hit.

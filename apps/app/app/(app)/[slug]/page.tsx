@@ -87,7 +87,6 @@ const ProfilePage = async (props: { params: Promise<{ slug: string }> }) => {
     <>
       <Container className="flex flex-col gap-6 pt-2 pb-16 max-sm:pb-24 lg:pt-4">
         <Breadcrumbs
-          align="start"
           items={[
             { href: "/discover", label: "Directory" },
             isContributor

@@ -1,6 +1,6 @@
 {
   "name": "app",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "private": true,
   "scripts": {
     "content": "node scripts/generate-content.mjs",
@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
-    "@hookform/resolvers": "^7.0.13",
+    "@hookform/resolvers": "^7.1.0",
     "@montessorians/analytics": "workspace:*",
     "@montessorians/next-config": "workspace:*",
     "@montessorians/observability": "workspace:*",

@@ -30,10 +30,7 @@ const Privacy = () => (
   <Container className="pt-6 pb-16 lg:pt-8" size="reading">
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-3">
-        <Breadcrumbs
-          align="start"
-          items={[{ href: "/about", label: "About" }, { label: "Privacy" }]}
-        />
+        <Breadcrumbs items={[{ href: "/about", label: "About" }, { label: "Privacy" }]} />
         <h1 className="type-title">Privacy</h1>
         <p className="type-lead">
           The short version: there are no accounts, we don&apos;t sell or share data, and anything

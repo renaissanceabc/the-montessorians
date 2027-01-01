@@ -1,6 +1,6 @@
 {
   "name": "@montessorians/next-config",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "private": true,
   "scripts": {
     "clean": "git clean -xdf .cache .turbo dist node_modules",
@@ -11,6 +11,7 @@
     "next": "catalog:"
   },
   "devDependencies": {
-    "@montessorians/typescript-config": "workspace:*"
+    "@montessorians/typescript-config": "workspace:*",
+    "@types/node": "catalog:"
   }
 }

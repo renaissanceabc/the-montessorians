@@ -26,7 +26,7 @@ const ContributorsBand = ({ contributors }: { contributors: ProfileSummary[] }) 
         shortAction="All"
         title="The people who shaped the field"
       />
-      <ul className="flex gap-2 max-sm:-mx-(--gutter) max-sm:overflow-x-auto max-sm:px-(--gutter) max-sm:[scrollbar-width:none] sm:grid sm:grid-cols-3 sm:gap-y-6 md:grid-cols-6 max-sm:[&::-webkit-scrollbar]:hidden">
+      <ul className="flex gap-2 max-sm:-mx-(--gutter) max-sm:[scrollbar-width:none] max-sm:overflow-x-auto max-sm:px-(--gutter) sm:grid sm:grid-cols-3 sm:gap-y-6 md:grid-cols-6 max-sm:[&::-webkit-scrollbar]:hidden">
         {contributors.map((profile) => {
           const [role] = profile.roles;
 

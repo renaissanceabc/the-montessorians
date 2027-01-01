@@ -11,17 +11,11 @@ import { cn } from "@/lib/utils";
 /** The badge beside a person's name. */
 export const VerificationBadge = ({
   verification,
-  href = "#sources",
   className,
 }: {
-  verification: Verification | null;
-  href?: string;
+  verification: Verification;
   className?: string;
 }) => {
-  if (!verification) {
-    return null;
-  }
-
   const copy = VERIFICATION_COPY[verification];
   const solid = verification === "verified" || verification === "confirmed";
 
@@ -38,7 +32,7 @@ export const VerificationBadge = ({
                 : "text-muted-foreground h-7 gap-1 border border-black/20 px-2.5 text-xs font-medium hover:border-black/40",
               className
             )}
-            href={href}
+            href="#sources"
           />
         }
       >
