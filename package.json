@@ -82,7 +82,7 @@
     "contributors:add": "all-contributors add",
     "contributors:generate": "all-contributors generate",
     "prepare": "lefthook install --reset-hooks-path",
-    "test": "turbo test",
+    "test": "bun scripts/test.mjs",
     "typecheck": "turbo typecheck",
     "check": "ultracite check",
     "check:repo": "node --test scripts/check-repo.test.mjs && node scripts/check-repo.mjs",

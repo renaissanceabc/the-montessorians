@@ -27,11 +27,10 @@ test("any slug with an image extension, in any case, maps back to the slug", () 
   );
 });
 
-test("bare slugs are left alone, so normalizing is idempotent", () => {
+test("bare slugs are left alone", () => {
   fc.assert(
     fc.property(slug, (s) => {
       assert.equal(normalizeOgSlug(s), s);
-      assert.equal(normalizeOgSlug(normalizeOgSlug(s)), normalizeOgSlug(s));
     })
   );
 });

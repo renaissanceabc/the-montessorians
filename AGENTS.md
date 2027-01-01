@@ -4,6 +4,10 @@ An open name authority for Montessori alumni: a Next.js app in `apps/app`, a YAM
 
 Checks, all run in CI: `bun run check`, `bun run check:repo`, `bunx turbo run typecheck test`, and `bun run validate` when `data/` changed.
 
+For local edits, use `bun run test` to reuse passing suites, including plain prose edits in leading library comments. Inspect the affected graph with `TURBO_SCM_BASE=origin/develop bunx turbo run test --affected --dry`. Use the full checks above before handoff and whenever history or inputs are uncertain.
+
+Test observable behavior. For a fix, show the failure before the change and the pass after it. Extend existing coverage when possible. Avoid duplicate assertions and tests that repeat the implementation. Reproduce flakes and fix their cause.
+
 What the checks can't catch:
 
 - A change to what the site renders is done when you've seen it work. Run `cd apps/app && bun run dev:port` (port 3010), then `bun run verify:ui -- http://localhost:3010 <paths you changed>`, and drive the change itself at 1280px and 375px. For forms, try empty, invalid, and valid input.
