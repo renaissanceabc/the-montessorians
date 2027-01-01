@@ -3,12 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 
-// Only prose at byte zero, before any token. Keep line breaks, directives,
-// examples, triple slashes, block comments and all subsequent bytes intact.
-const HEADER = /^(?:\/\/ [A-Za-z][A-Za-z ,.'-]*\n)+/u;
-
-const DIRECTIVE =
-  /disable|enable|ignore|doctest|example|region|pragma|format|lint|coverage|prettier|istanbul|biome|bun build/iu;
+import { hasCleanData, normalizeHeader } from "./test-inputs.mjs";
 
 const SOURCE = /^[a-z][a-z-]*\.ts$/u;
 const config = Bun.JSONC.parse(readFileSync("turbo.json", "utf-8"));
@@ -25,7 +20,8 @@ const full =
   shallow.status !== 0 ||
   shallow.stdout.trim() !== "false" ||
   history.status !== 0 ||
-  !history.stdout.trim();
+  !history.stdout.trim() ||
+  !hasCleanData(process.cwd());
 
 const hash = createHash("sha256");
 
@@ -39,16 +35,12 @@ for (const dir of dirs) {
     }
 
     const file = `${dir}/${entry.name}`;
-    const bytes = readFileSync(`apps/app/${file}`);
-    const source = bytes.toString("utf-8");
+    const normalized = normalizeHeader(readFileSync(`apps/app/${file}`));
 
-    const header = HEADER.exec(source)?.[0];
-
-    if (!header || DIRECTIVE.test(header) || !bytes.equals(Buffer.from(source))) {
+    if (normalized === null) {
       continue;
     }
 
-    const normalized = header.replaceAll(/[^\n]/gu, "") + source.slice(header.length);
     hash.update(JSON.stringify([file, normalized]));
     app.inputs.push(`!${file}`);
   }

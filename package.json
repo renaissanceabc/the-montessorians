@@ -85,7 +85,7 @@
     "test": "bun scripts/test.mjs",
     "typecheck": "turbo typecheck",
     "check": "ultracite check",
-    "check:repo": "node --test scripts/check-repo.test.mjs && node scripts/check-repo.mjs",
+    "check:repo": "node --test --test-concurrency=1 scripts/check-repo.test.mjs scripts/test-inputs.test.mjs && node scripts/check-repo.mjs",
     "fix": "ultracite fix"
   },
   "devDependencies": {

@@ -65,6 +65,7 @@
         "$TURBO_ROOT$/package.json",
         "$TURBO_ROOT$/.github/actions/setup/action.yml",
         "$TURBO_ROOT$/scripts/test.mjs",
+        "$TURBO_ROOT$/scripts/test-inputs.mjs",
         "$TURBO_ROOT$/data/**",
         "$TURBO_ROOT$/images/**",
         "$TURBO_ROOT$/*.schema.json",
