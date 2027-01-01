@@ -55,8 +55,7 @@ const ISBN_REGEX = /^(?:97[89])?\d{9}[\dX]$/u;
 const CONTROL_CHARS_REGEX = /[\u0000-\u001F\u007F-\u009F]/gu;
 const LINE_START_REGEX = /^/gmu;
 
-const __dirname = import.meta.dirname;
-const ROOT = path.join(__dirname, "..");
+const ROOT = path.join(import.meta.dirname, "..");
 const peopleDir = path.join(ROOT, "data", "people");
 
 const args = process.argv.slice(2);
@@ -219,21 +218,14 @@ const openAlexAuthors = async (profile) => {
   return [...found.values()];
 };
 
-const abstractText = (inverted) => {
-  if (!inverted) {
-    return "";
-  }
-
-  return Object.keys(inverted).join(" ");
-};
-
 /** An OpenAlex work as a candidate, or null when its type or topic rules it out. */
 const openAlexCandidate = (w, author, shortId, anyTopic) => {
   if (SKIP_OPENALEX_TYPES.has(w.type) || !w.title) {
     return null;
   }
 
-  const text = `${w.title} ${abstractText(w.abstract_inverted_index)}`;
+  const abstract = Object.keys(w.abstract_inverted_index ?? {}).join(" ");
+  const text = `${w.title} ${abstract}`;
 
   if (!(anyTopic || TOPIC.test(text))) {
     return null;
@@ -593,7 +585,6 @@ const alreadyListed = (existing, c) =>
 const dedupe = (profile, merged) => {
   const existing = existingKeys(profile);
   const seenTitles = new Map();
-  const candidates = [];
 
   // Within a year, records with a DOI win the title dedupe over those without.
   const ordered = merged.toSorted(
@@ -614,10 +605,9 @@ const dedupe = (profile, merged) => {
     }
 
     seenTitles.set(t, c);
-    candidates.push(c);
   }
 
-  return candidates;
+  return [...seenTitles.values()];
 };
 
 const candidatesFor = async (slug) => {

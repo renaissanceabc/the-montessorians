@@ -197,19 +197,19 @@ test("whether a profile is found doesn't depend on word order", () => {
   fc.assert(
     fc.property(
       profileArb,
-      fc.array(word, { maxLength: 4, minLength: 2 }),
-      fc.nat(),
-      (p, words, seed) => {
-        const profile = { ...p, slug: "p" };
+      fc.uniqueArray(word, { maxLength: 4, minLength: 2 }).chain((words) =>
+        fc
+          .shuffledSubarray(words, { minLength: words.length })
+          .filter((order) => order.some((w, i) => w !== words[i]))
+          .map((order) => ({ order, words }))
+      ),
+      (p, { words, order }) => {
+        const profile = { ...p, name: words[0], slug: "p", tagline: words.slice(1).join(" ") };
 
-        const shuffled = words.toSorted(
-          (a, b) => ((a.length * seed) % 7) - ((b.length * seed) % 7)
-        );
-
-        assert.equal(
-          searchRank(profile, words.join(" ")) === null,
-          searchRank(profile, shuffled.join(" ")) === null
-        );
+        for (const query of [words, order]) {
+          assert.notEqual(searchRank(profile, query.join(" ")), null);
+          assert.equal(searchRank(profile, [...query, "404"].join(" ")), null);
+        }
       }
     )
   );
@@ -217,9 +217,21 @@ test("whether a profile is found doesn't depend on word order", () => {
 
 test("search only narrows the list, and name matches come before other matches", () => {
   fc.assert(
-    fc.property(profiles, fc.oneof(word, phrase), (list, search) => {
+    fc.property(profiles, phrase, profileArb, (random, search, sample) => {
+      const other = {
+        ...sample,
+        name: "0",
+        nameAuthorized: null,
+        nameVariants: [],
+        slug: "other",
+        tagline: search,
+      };
+
+      const list = [other, ...random, { ...sample, name: search, slug: "name" }];
       const out = filterAndSortProfiles(list, { search });
       const slugs = out.map((p) => p.slug);
+      assert.ok(slugs.includes("name") && slugs.includes("other"));
+      assert.ok(slugs.indexOf("name") < slugs.indexOf("other"));
       assert.equal(new Set(slugs).size, slugs.length);
       assert.ok(slugs.every((s) => list.some((p) => p.slug === s)));
       const ranks = out.map((p) => searchRank(p, search));

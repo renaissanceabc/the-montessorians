@@ -21,6 +21,5 @@ export default defineConfig({
       options: { printWidth: 120, proseWrap: "always", trailingComma: "none" },
     },
   ],
-  // Carried over from the previous Biome setup.
   printWidth: 100,
 });

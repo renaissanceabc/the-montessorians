@@ -16,7 +16,6 @@
  * malformed record. Profile images are optional.
  */
 import { execFileSync } from "node:child_process";
-import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -45,13 +44,6 @@ const tagRedirects = () =>
 
 const SCHEMA_PATH = path.join(REPO_ROOT, "profile.schema.json");
 const ORG_SCHEMA_PATH = path.join(REPO_ROOT, "organization.schema.json");
-
-const SCHEMA_REFERENCE_OUT_PATH = path.join(
-  APP_DIR,
-  "lib",
-  "content",
-  "schema-reference.generated.json"
-);
 
 // The profile fields a submission may include, in profile-file order, and who
 // they apply to. Everything else in the schema is set by maintainers.
@@ -158,6 +150,7 @@ const schemaReference = (organizations) => {
 };
 
 const CONTENT_DIR = path.join(APP_DIR, "lib", "content");
+const SCHEMA_REFERENCE_OUT_PATH = path.join(CONTENT_DIR, "schema-reference.generated.json");
 const OUT_PATH = path.join(CONTENT_DIR, "profiles.generated.json");
 const ORGS_OUT_PATH = path.join(CONTENT_DIR, "organizations.generated.json");
 const CHANGES_OUT_PATH = path.join(CONTENT_DIR, "changes.generated.json");
@@ -337,13 +330,8 @@ const snakeToCamel = (value) => {
 /** Write JSON, skipping the write (and the turbo cache bust) when nothing changed. */
 const writeIfChanged = (outPath, data) => {
   const json = `${JSON.stringify(data, null, 2)}\n`;
-  const next = crypto.createHash("sha1").update(json).digest("hex");
 
-  const prev = fs.existsSync(outPath)
-    ? crypto.createHash("sha1").update(fs.readFileSync(outPath)).digest("hex")
-    : null;
-
-  if (next !== prev) {
+  if (!fs.existsSync(outPath) || !fs.readFileSync(outPath).equals(Buffer.from(json))) {
     fs.writeFileSync(outPath, json);
   }
 };
@@ -577,7 +565,6 @@ const denormalizeOrganizations = (profiles, organizations) => {
 const main = () => {
   const profiles = loadProfiles();
 
-  // Materialize the dataset images into public/ so Next.js can serve them.
   syncPublicImages(profiles.filter((p) => p.imageUrl).map((p) => p.slug));
 
   const organizations = loadOrganizations();
