@@ -52,9 +52,12 @@
       ],
       "outputs": []
     },
-    // Transit nodes also hash workspaces without a test script.
+    // Hash transitive sources without running upstream suites for an app-only edit.
+    "test-inputs": {
+      "dependsOn": ["^test-inputs"]
+    },
     "test": {
-      "dependsOn": ["^test"],
+      "dependsOn": ["^test-inputs"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/bun.lock",
