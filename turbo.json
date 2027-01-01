@@ -1,6 +1,7 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "globalDependencies": ["**/.env.*local", "tsconfig.json"],
+  "futureFlags": { "affectedUsingTaskInputs": true },
   "ui": "tui",
   "envMode": "loose",
   "tasks": {
@@ -51,13 +52,40 @@
       ],
       "outputs": []
     },
+    // Hash transitive sources without running upstream suites for an app-only edit.
+    "test-inputs": {
+      "dependsOn": ["^test-inputs"]
+    },
     "test": {
+      "dependsOn": ["^test-inputs"],
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/bun.lock",
+        "$TURBO_ROOT$/bunfig.toml",
+        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/.github/actions/setup/action.yml",
+        "$TURBO_ROOT$/scripts/test.mjs",
+        "$TURBO_ROOT$/scripts/test-inputs.mjs",
         "$TURBO_ROOT$/data/**",
+        "$TURBO_ROOT$/images/**",
         "$TURBO_ROOT$/*.schema.json",
+        ".env",
+        ".env.test",
         "!.next/**",
         "!lib/content/*.generated.json"
+      ],
+      "env": [
+        "APP_ENV",
+        "NODE_ENV",
+        "SITE_URL",
+        "OTEL_*",
+        "NEXT_PUBLIC_*",
+        "CI",
+        "TZ",
+        "LANG",
+        "BUN_*",
+        "NODE_OPTIONS",
+        "TEST_RUNTIME"
       ],
       "outputs": []
     },
