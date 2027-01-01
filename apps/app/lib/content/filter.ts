@@ -20,19 +20,24 @@ const sortProfiles = <T extends ProfileSummary>(
   sortBy: NonNullable<getProfilesOptions["sortBy"]>
 ): T[] => {
   const dir = sortBy === "asc" ? 1 : -1;
+
   return list.toSorted((a, b) => {
     if (orderBy === "alphabetical") {
       return a.name.localeCompare(b.name) * dir;
     }
+
     if (orderBy === "contributions") {
       const diff = a.contributionCount - b.contributionCount;
+
       return diff === 0 ? a.name.localeCompare(b.name) : diff * dir;
     }
+
     // "latest" / "trending" → by when the profile was added, ties A–Z either way.
     // The default "Recently added" order puts pinned people first.
     if (sortBy === "desc" && a.pinned !== b.pinned) {
       return a.pinned ? -1 : 1;
     }
+
     return compareInstants(a.addedAt, b.addedAt) * dir || a.name.localeCompare(b.name);
   });
 };
@@ -69,29 +74,38 @@ const WHITESPACE = /\s+/u;
 
 export const searchRank = (profile: ProfileSummary, query: string): SearchRank => {
   const q = normalizeSearch(query);
+
   if (!q) {
     return "name";
   }
+
   const names = nameFields(profile);
   const others = otherFields(profile);
+
   if (names.some(includesQuery(q))) {
     return "name";
   }
+
   if (others.some(includesQuery(q))) {
     return "other";
   }
+
   // "montessori physician" or "ma cellist": every word has to match, but each
   // may match a different field.
   const words = q.split(WHITESPACE);
+
   if (words.length < 2) {
     return null;
   }
+
   if (words.every((word) => names.some(includesQuery(word)))) {
     return "name";
   }
+
   if (words.every((word) => [...names, ...others].some(includesQuery(word)))) {
     return "other";
   }
+
   return null;
 };
 
@@ -120,24 +134,29 @@ export const filterAndSortProfiles = <T extends ProfileSummary>(
   // Search matches names (including authorized names and variants), taglines,
   // tag labels, and organization names. Name matches rank first.
   const ranks = new Map<string, SearchRank>();
+
   if (search) {
     for (const p of out) {
       ranks.set(p.slug, searchRank(p, search));
     }
+
     out = out.filter((p) => ranks.get(p.slug) !== null);
   }
 
   const wantedTags = splitList(tags);
+
   if (wantedTags.length > 0) {
     out = out.filter((p) => p.tags.some((t) => wantedTags.includes(t.slug)));
   }
 
   const wantedRoles = splitList(roles);
+
   if (wantedRoles.length > 0) {
     out = out.filter((p) => p.roles.some((r) => wantedRoles.includes(r)));
   }
 
   const wantedOrgs = splitList(organizations);
+
   if (wantedOrgs.length > 0) {
     out = out.filter((p) =>
       [...p.affiliations, ...p.schools].some((a) => wantedOrgs.includes(a.organization))

@@ -28,11 +28,13 @@ const limiter = createRateLimiter({ limit: SUBMISSIONS_PER_HOUR, windowMs: HOUR_
 /** Parse and validate the raw body; invalid JSON fails validation like any bad shape. */
 const parseSubmission = (text: string) => {
   let json = null;
+
   try {
     json = JSON.parse(text);
   } catch {
     // Left as null, which the schema rejects.
   }
+
   return submissionSchema.safeParse(json);
 };
 
@@ -50,6 +52,7 @@ const parseSubmission = (text: string) => {
  */
 const postHandler = async (request: Request) => {
   const rate = limiter.check(clientIp(request));
+
   if (!rate.allowed) {
     return tooManyRequests(rate);
   }
@@ -59,12 +62,15 @@ const postHandler = async (request: Request) => {
     readBodyWithLimit(request, MAX_BODY_BYTES),
     checkBotId(),
   ]);
+
   if (body.status === "rejected") {
     if (body.reason instanceof BodyTooLargeError) {
       return NextResponse.json({ error: "Submission is too large" }, { status: 413 });
     }
+
     return NextResponse.json({ error: "Could not read the submission" }, { status: 400 });
   }
+
   if (verification.status === "rejected") {
     throw verification.reason;
   }
@@ -74,6 +80,7 @@ const postHandler = async (request: Request) => {
   }
 
   const parsed = parseSubmission(body.value);
+
   if (!parsed.success) {
     return NextResponse.json(
       { error: "Invalid submission", issues: parsed.error.issues },
@@ -82,20 +89,24 @@ const postHandler = async (request: Request) => {
   }
 
   const app = gitHubAppConfig();
+
   if (!app) {
     // The client falls back to the prefilled GitHub issue.
     return NextResponse.json({ error: "Submissions are not configured" }, { status: 503 });
   }
 
   let token: string;
+
   try {
     token = await getInstallationToken(app);
   } catch {
     log.error("Submit: GitHub App token request failed");
+
     return NextResponse.json({ error: "Could not create the request" }, { status: 502 });
   }
 
   const submission = parsed.data;
+
   const response = await fetch(`https://api.github.com/repos/${REPO}/issues`, {
     body: JSON.stringify({
       body: issueBody(submission),
@@ -112,12 +123,14 @@ const postHandler = async (request: Request) => {
 
   if (!response.ok) {
     log.error("Submit: GitHub issue creation failed");
+
     return NextResponse.json({ error: "Could not create the request" }, { status: 502 });
   }
 
   // SAFETY: a 2xx from GitHub's create-issue endpoint returns the issue object, which
   // always has html_url and number.
   const issue = (await response.json()) as { html_url: string; number: number };
+
   return NextResponse.json({ number: issue.number, url: issue.html_url }, { status: 201 });
 };
 

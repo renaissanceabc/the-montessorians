@@ -18,6 +18,7 @@ const htmlish = fc.oneof(
     .map((parts) => parts.join("")),
   fc.constantFrom("</script>", "</SCRIPT >", "<!--", "<script>alert(1)</script>")
 );
+
 const jsonLd = fc
   .jsonValue()
   .chain((base) =>

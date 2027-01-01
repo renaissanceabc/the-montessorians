@@ -34,6 +34,7 @@ const TagsPanel = ({
   showClose?: boolean;
 }) => {
   const isSelected = (tag: Tag) => selectedTags.some((t) => t.slug === tag.slug);
+
   const toggle = (tag: Tag) =>
     setSelectedTags(
       isSelected(tag) ? selectedTags.filter((t) => t.slug !== tag.slug) : [...selectedTags, tag]
@@ -42,9 +43,11 @@ const TagsPanel = ({
   const apply = () => {
     const slugs = selectedTags.map((t) => t.slug).join(",");
     setTagsQueryParam(slugs);
+
     if (slugs !== appliedTags.map((t) => t.slug).join(",")) {
       setAppliedTags([...selectedTags]);
     }
+
     setOpen(false);
   };
 
@@ -96,6 +99,7 @@ const TagsPanel = ({
           <div className="flex flex-wrap gap-1">
             {filteredTags.map((tag) => {
               const on = isSelected(tag);
+
               return (
                 <button
                   aria-pressed={on}
@@ -163,6 +167,7 @@ export const TagsPopoverContent = ({
 
   const filteredTags = useMemo(() => {
     const q = tagSearch.trim().toLowerCase();
+
     return availableTags.filter((tag) => tag.label.toLowerCase().includes(q));
   }, [availableTags, tagSearch]);
 

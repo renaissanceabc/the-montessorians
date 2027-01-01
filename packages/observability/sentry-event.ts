@@ -1,6 +1,7 @@
 import type { ErrorEvent } from "@sentry/nextjs";
 
 const id = /^[a-f0-9]{32}$/u;
+
 const errorTypes = new Set([
   "Error",
   "TypeError",
@@ -17,12 +18,15 @@ export const errorEvent = (event: ErrorEvent, activeTraceId?: string): ErrorEven
   const traceId = activeTraceId ?? event.contexts?.trace?.trace_id;
   const replayId = event.tags?.replayId;
   const tags: NonNullable<ErrorEvent["tags"]> = {};
+
   if (replayId && id.test(String(replayId))) {
     tags.replayId = String(replayId);
   }
+
   if (traceId && id.test(traceId)) {
     tags.trace_id = traceId;
   }
+
   return {
     environment: event.environment,
     event_id: event.event_id,

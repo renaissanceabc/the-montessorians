@@ -26,20 +26,24 @@ export const GET = async (_request: Request, { params }: { params: Promise<{ slu
   const { slug: rawSlug } = await params;
   const slug = normalizeOgSlug(rawSlug);
   const org = getOrganizationBySlug(slug);
+
   if (!org) {
     return new Response(null, { status: 404 });
   }
+
   const card = {
     eyebrow: ORGANIZATION_TYPE_LABELS[org.type],
     subtitle: org.location,
     title: org.shortName ? `${org.name} (${org.shortName})` : org.name,
   };
+
   try {
     return await textCardResponse({ ...card, logoPath: org.logoUrl });
   } catch (error) {
     // A logo Satori can't draw shouldn't cost the organization its card.
     parseError(error);
     log.error("OG image: organization logo failed");
+
     return textCardResponse(card);
   }
 };

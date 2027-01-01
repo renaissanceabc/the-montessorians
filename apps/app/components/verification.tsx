@@ -21,6 +21,7 @@ export const VerificationBadge = ({
   if (!verification) {
     return null;
   }
+
   const copy = VERIFICATION_COPY[verification];
   const solid = verification === "verified" || verification === "confirmed";
 

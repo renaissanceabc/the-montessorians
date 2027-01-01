@@ -1,8 +1,13 @@
 /* oxlint-disable no-template-curly-in-string -- the fixtures are source code */
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 
-import { findProseDashes } from "./check-repo.mjs";
+import { bunPinProblems, findProseDashes } from "./check-repo.mjs";
+
+test("verification server ownership and shutdown", () => {
+  execFileSync("python3", ["-B", ".agents/skills/verify-montessorians/scripts/test_control.py"]);
+});
 
 const flagged = [
   ["em dash in JSX text", "<p>Alumni — and more</p>"],
@@ -80,4 +85,22 @@ test("reports the line of the dash", () => {
 test("points past an allowed hyphen to the dash", () => {
   const source = "<p>Child-led schools\n  welcome everyone — join us.</p>";
   assert.deepEqual(findProseDashes("fixture.tsx", source), [2]);
+});
+
+const bunPins = (ci, installCommand) =>
+  bunPinProblems({
+    packageManager: "bun@1.2.3",
+    setupAction: { inputs: { "bun-version": { default: ci } } },
+    vercel: { installCommand },
+  }).map(([file]) => file);
+
+test("accepts matching Bun pins", () => {
+  assert.deepEqual(bunPins("1.2.3", "bunx bun@1.2.3 install --frozen-lockfile"), []);
+});
+
+test("flags a Bun pin that drifted or is missing", () => {
+  assert.deepEqual(bunPins("1.2.4", "bunx bun@1.2.3 install"), [
+    ".github/actions/setup/action.yml",
+  ]);
+  assert.deepEqual(bunPins("1.2.3", "bun install"), ["apps/app/vercel.json"]);
 });

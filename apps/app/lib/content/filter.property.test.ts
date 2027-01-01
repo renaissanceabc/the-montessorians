@@ -23,13 +23,16 @@ const phrase = fc.array(word, { maxLength: 3, minLength: 1 }).map((w) => w.join(
 /** An ISO timestamp for `ms`, written in a UTC offset of `offsetMinutes`, as git prints it. */
 const isoWithOffset = (ms: number, offsetMinutes: number): string => {
   const local = new Date(ms + offsetMinutes * MINUTE_MS).toISOString().slice(0, 19);
+
   if (offsetMinutes === 0) {
     return `${local}Z`;
   }
+
   const sign = offsetMinutes > 0 ? "+" : "-";
   const abs = Math.abs(offsetMinutes);
   const hh = String(Math.floor(abs / 60)).padStart(2, "0");
   const mm = String(abs % 60).padStart(2, "0");
+
   return `${local}${sign}${hh}:${mm}`;
 };
 
@@ -98,6 +101,7 @@ test("by date added, the order follows the instant, whatever offset each date wa
   fc.assert(
     fc.property(profiles, sortBy, (list, dir) => {
       const out = filterAndSortProfiles(list, { orderBy: "latest", sortBy: dir });
+
       // Pinned people lead the newest-first order; compare within each group.
       for (const group of [out.filter((p) => p.pinned), out.filter((p) => !p.pinned)]) {
         for (let i = 1; i < group.length; i += 1) {
@@ -117,6 +121,7 @@ test("pinned people come first in newest-first order, ahead of anyone added late
     fc.property(profiles, (list) => {
       const out = filterAndSortProfiles(list, { orderBy: "latest", sortBy: "desc" });
       const firstUnpinned = out.findIndex((p) => !p.pinned);
+
       if (firstUnpinned !== -1) {
         assert.equal(
           out.slice(firstUnpinned).some((p) => p.pinned),
@@ -134,6 +139,7 @@ test("pinning changes no other order", () => {
     { orderBy: "alphabetical", sortBy: "desc" },
     { orderBy: "contributions", sortBy: "desc" },
   ] as const;
+
   fc.assert(
     fc.property(profiles, fc.constantFrom(...unpinnedOrders), (list, options) => {
       const slugs = (l: ProfileSummary[]) => filterAndSortProfiles(l, options).map((p) => p.slug);
@@ -177,6 +183,7 @@ test("a profile is found by any words taken from its fields, even from different
     fc.property(
       profileArb.chain((p) => {
         const profile = { ...p, slug: "p" };
+
         return fc.tuple(fc.constant(profile), queryFor(profile));
       }),
       ([profile, query]) => {
@@ -194,9 +201,11 @@ test("whether a profile is found doesn't depend on word order", () => {
       fc.nat(),
       (p, words, seed) => {
         const profile = { ...p, slug: "p" };
+
         const shuffled = words.toSorted(
           (a, b) => ((a.length * seed) % 7) - ((b.length * seed) % 7)
         );
+
         assert.equal(
           searchRank(profile, words.join(" ")) === null,
           searchRank(profile, shuffled.join(" ")) === null

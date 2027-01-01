@@ -25,4 +25,5 @@ const PastProfilesList = ({ profiles }: { profiles: PastProfile[] }) => {
     </ol>
   );
 };
+
 export default PastProfilesList;

@@ -9,6 +9,7 @@ import {
 } from "./github-app";
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+
 // GitHub hands out PKCS#1 PEMs ("BEGIN RSA PRIVATE KEY").
 const pem = privateKey.export({ format: "pem", type: "pkcs1" }).toString();
 
@@ -61,6 +62,7 @@ describe("gitHubAppConfig", () => {
     // Assigning undefined would store the string "undefined", so delete instead.
     for (const [i, name] of names.entries()) {
       const value = saved[i];
+
       if (value === undefined) {
         Reflect.deleteProperty(process.env, name);
       } else {
@@ -85,8 +87,10 @@ describe("getInstallationToken", () => {
 
   it("requests a token for the installation and caches it", async () => {
     const calls: string[] = [];
+
     const fetchImpl = (url: string) => {
       calls.push(url);
+
       return Promise.resolve(tokenResponse("ghs_one", NOW_MS + HOUR_MS));
     };
 
@@ -97,8 +101,10 @@ describe("getInstallationToken", () => {
 
   it("refreshes a token close to expiry", async () => {
     let n = 0;
+
     const fetchImpl = () => {
       n += 1;
+
       return Promise.resolve(tokenResponse(`ghs_${n}`, NOW_MS + HOUR_MS));
     };
 

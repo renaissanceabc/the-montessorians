@@ -22,6 +22,7 @@ import type {
 // order, so the Profile's keys keep their alphabetical order.
 const enrichIdentity = (raw: RawProfile) => {
   const kinds = [raw.kind ?? "alum"].flat();
+
   return {
     addedAt: raw.addedAt,
     affiliations: raw.affiliations ?? [],
@@ -151,12 +152,14 @@ const contributionKey = (c: Profile["contributions"][number]) =>
  */
 export const getRelatedPeople = (profile: Profile): RelatedPerson[] => {
   const out = new Map<string, RelatedPerson>();
+
   const add = (
     other: Profile,
     relation: RelatedPerson["relation"],
     extra: Partial<RelatedPerson> = {}
   ) => {
     const key = `${other.slug}:${relation}`;
+
     if (!out.has(key)) {
       out.set(key, {
         imageUrl: other.imageUrl,
@@ -167,27 +170,34 @@ export const getRelatedPeople = (profile: Profile): RelatedPerson[] => {
       });
     }
   };
+
   for (const rel of profile.related) {
     const other = BY_SLUG.get(rel.person);
+
     if (other) {
       add(other, rel.relation, { source: rel.source });
     }
   }
+
   for (const other of ALL) {
     if (other.slug === profile.slug) {
       continue;
     }
+
     for (const rel of other.related) {
       if (rel.person === profile.slug) {
         add(other, RELATION_INVERSE[rel.relation], { source: rel.source });
       }
     }
+
     const mine = new Set(profile.contributions.map(contributionKey));
     const shared = other.contributions.filter((c) => mine.has(contributionKey(c))).length;
+
     if (shared > 0) {
       add(other, "coauthor", { count: shared });
     }
   }
+
   return [...out.values()];
 };
 
@@ -207,6 +217,7 @@ export const getProfiles = (options: getProfilesOptions = {}): ProfileSummary[] 
 
 export const getProfileWithAdjacent = (slug: string): ProfilePage | null => {
   const profile = BY_SLUG.get(slug);
+
   if (!profile) {
     return null;
   }
@@ -239,20 +250,25 @@ export interface TagList<T> {
 
 export const getAllTags = (options: getTagsOptions = {}, kind?: ProfileKind): TagList<Tag> => {
   const map = new Map<string, string>();
+
   for (const p of getAllProfiles(kind)) {
     for (const t of p.tags) {
       map.set(t.slug, t.label);
     }
   }
+
   const dir = options.sortBy === "desc" ? -1 : 1;
+
   const data = [...map]
     .map(([slug, label]) => ({ label, slug }))
     .toSorted((a, b) => a.label.localeCompare(b.label) * dir);
+
   return { data };
 };
 
 export const getTagsWithCounts = (options: getTagsOptions = {}): TagList<TagWithCount> => {
   const counts = new Map<string, { label: string; profileCount: number }>();
+
   for (const p of ALL) {
     for (const t of p.tags) {
       const existing = counts.get(t.slug) ?? { label: t.label, profileCount: 0 };
@@ -260,10 +276,13 @@ export const getTagsWithCounts = (options: getTagsOptions = {}): TagList<TagWith
       counts.set(t.slug, existing);
     }
   }
+
   const dir = options.sortBy === "desc" ? -1 : 1;
+
   const data = [...counts]
     .map(([slug, { label, profileCount }]) => ({ label, profileCount, slug }))
     .toSorted((a, b) => a.label.localeCompare(b.label) * dir);
+
   return { data };
 };
 

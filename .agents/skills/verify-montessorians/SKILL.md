@@ -15,7 +15,7 @@ The surface is the website at `apps/app` (Next.js). The second surface is HTTP: 
 .agents/skills/verify-montessorians/scripts/control.sh launch
 ```
 
-It runs the same steps as `bun run dev:port` (generate content from `data/`, then `next dev`) on `VERIFY_PORT` (default 3010), and returns once `/maria-montessori` renders. It refuses a port something else already serves. Set `VERIFY_PORT=3020` to run beside your own dev server, but only one `next dev` can run per checkout, so a second checkout needs a `git worktree`.
+Requires Python 3.9+, lsof and curl. It runs the same steps as `bun run dev:port` (generate content from `data/`, then `next dev`) on `VERIFY_PORT` (default 3010), and returns once `/maria-montessori` renders. It refuses a port something else already serves. Set `VERIFY_PORT=3020` to run beside your own dev server, but only one `next dev` can run per checkout, so a second checkout needs a `git worktree`.
 
 Env comes from `apps/app/.env.schema` through Varlock. Never open or print `.env.local`. With no `.env.local` (a cloud session), the site runs and `/api/submit` answers 503 "Submissions are not configured".
 
@@ -48,7 +48,7 @@ Drive by role and accessible name (`find role`, `find label`), never by CSS clas
 agent-browser network route "**/api/submit" --body '{"number":0,"url":"https://example.invalid/verification-mock"}'
 ```
 
-Prove the mock held: `grep -c "POST /api/submit" "${TMPDIR:-/tmp}/verify-montessorians-3010.log"` must print 0 after the valid submit. Send only invalid bodies to the real endpoint with curl.
+Prove the mock held: `grep -c "POST /api/submit" ".verify/server-3010/server.log"` must print 0 after the valid submit. Send only invalid bodies to the real endpoint with curl.
 
 ## Evidence
 
@@ -68,7 +68,7 @@ agent-browser close
 .agents/skills/verify-montessorians/scripts/control.sh stop
 ```
 
-`stop` ends only the process group `launch` started, never a process by name, and leaves `.verify/` in place. If a run fails halfway, run both anyway before trying again.
+`stop` ends only the process group `launch` started, never a process by name, and leaves `.verify/` in place. The session leader checks the launch record, log and TCP listener before signaling its own group. If ownership or shutdown cannot be confirmed, keep the evidence in `.verify/server-<port>/` and investigate before retrying. Never kill a PID from a stale record. Successful stops archive the directory under `.verify/stopped-<run>/`.
 
 ## Helpers
 

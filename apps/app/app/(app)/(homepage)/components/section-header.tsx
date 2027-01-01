@@ -40,4 +40,5 @@ const SectionHeader = ({
     <p className="text-muted-foreground text-[15px] text-pretty">{lead}</p>
   </div>
 );
+
 export default SectionHeader;

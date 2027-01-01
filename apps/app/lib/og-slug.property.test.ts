@@ -10,6 +10,7 @@ import * as fc from "fast-check";
 import { normalizeOgSlug } from "./og-slug";
 
 const slug = fc.stringMatching(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
+
 const imageExt = fc
   .constantFrom("png", "jpg", "jpeg", "webp", "gif")
   .chain((ext) =>

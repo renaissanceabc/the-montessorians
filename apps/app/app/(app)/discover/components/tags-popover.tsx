@@ -9,6 +9,7 @@ import { TagsPopoverContent } from "./tags-popover-content";
 /** The tags named in a comma-separated slug list, in that order (unknown slugs skipped). */
 const matchTags = (availableTags: Tag[], tagSlugs: string) => {
   const tagMap = new Map(availableTags.map((tag) => [tag.slug, tag]));
+
   return tagSlugs
     .split(",")
     .filter(Boolean)
@@ -28,14 +29,17 @@ export const TagsPopover = ({
   const [selectedTags, setSelectedTags] = useState<Tag[]>(() =>
     matchTags(availableTags, initialTags)
   );
+
   const [appliedTags, setAppliedTags] = useState<Tag[]>(() =>
     matchTags(availableTags, initialTags)
   );
+
   const [open, setOpen] = useState(false);
 
   // Re-sync both selections when the props change (adjusting state while rendering
   // instead of in an effect).
   const [syncedWith, setSyncedWith] = useState({ availableTags, initialTags });
+
   if (syncedWith.availableTags !== availableTags || syncedWith.initialTags !== initialTags) {
     setSyncedWith({ availableTags, initialTags });
     const matchingTags = matchTags(availableTags, initialTags);

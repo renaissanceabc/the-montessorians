@@ -15,7 +15,9 @@ const WWW_REGEX = /^www\./u;
 const doi = fc
   .tuple(fc.integer({ max: 99_999, min: 1000 }), fc.stringMatching(/^[A-Za-z0-9.()/_-]{1,20}$/u))
   .map(([registrant, suffix]) => `10.${registrant}/${suffix}`);
+
 const isbn = fc.stringMatching(/^(?:97[89])?\d{9}[\dX]$/u);
+
 const url = fc.oneof(
   fc.webUrl({ validSchemes: ["http", "https"] }),
   fc.webUrl().map((u) => u.replace("://", "://www."))

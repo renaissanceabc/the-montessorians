@@ -67,6 +67,7 @@ export const OrganizationsDirectory = ({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const types = TYPE_FILTERS.find((t) => t.label === typeFilter)?.types;
+
     return organizations
       .filter((o) => !types || types.includes(o.type))
       .filter(
@@ -89,6 +90,7 @@ export const OrganizationsDirectory = ({
         <div className="flex w-full gap-1 max-sm:-mx-(--gutter) max-sm:w-[calc(100%+2*var(--gutter))] max-sm:overflow-x-auto max-sm:px-(--gutter) max-sm:[scrollbar-width:none] sm:flex-wrap max-sm:[&::-webkit-scrollbar]:hidden">
           {[{ label: "All types" }, ...TYPE_FILTERS].map((t) => {
             const on = t.label === "All types" ? typeFilter === null : typeFilter === t.label;
+
             return (
               <button
                 aria-pressed={on}
@@ -141,6 +143,7 @@ export const OrganizationsDirectory = ({
         <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {filtered.map((org) => {
             const Icon = TYPE_ICONS[org.type] ?? Building2Icon;
+
             return (
               <li className="min-w-0" key={org.slug}>
                 <Link

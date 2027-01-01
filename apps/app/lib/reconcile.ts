@@ -6,6 +6,7 @@ import { getAllProfiles } from "@/lib/content/profiles";
 import { siteUrl } from "@/lib/utils";
 
 const COMBINING_MARKS_REGEX = /[̀-ͯ]/gu;
+
 // Letters, their combining marks, and digits in any script, so "馬友友" still matches itself
 // and "रीमा" doesn't match "राम". Latin accents are already stripped above.
 const NON_ALPHANUMERIC_REGEX = /[^\p{L}\p{M}\p{N} ]/gu;
@@ -18,11 +19,14 @@ const FROM_COMMA_REGEX = /,.*$/u;
 
 /** Most queries accepted in one batch request. OpenRefine sends 10 by default. */
 export const MAX_QUERIES = 50;
+
 /** Longest accepted query string, in characters. Names are far shorter. */
 export const MAX_QUERY_LENGTH = 200;
+
 /** Most candidates returned per query, whatever `limit` asks for. */
 export const MAX_LIMIT = 25;
 export const DEFAULT_LIMIT = 5;
+
 /** Longest accepted `queries` payload (JSON text), in characters. */
 export const MAX_QUERIES_PAYLOAD = 64 * 1024;
 
@@ -86,37 +90,45 @@ const normalize = (s: string) =>
 const uninvert = (s: string) => {
   const [last, rest] = s.split(FIRST_COMMA_REGEX);
   const first = rest?.replace(FROM_COMMA_REGEX, "") ?? "";
+
   // Only a real "Last, First" flips: both halves have a letter or digit.
   return normalize(first) && normalize(last) ? `${first} ${last}` : s;
 };
 
 const levenshteinRatio = (a: string, b: string): number => {
   const prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+
   for (let i = 1; i <= a.length; i += 1) {
     let [diag] = prev;
     prev[0] = i;
+
     for (let j = 1; j <= b.length; j += 1) {
       const tmp = prev[j];
       prev[j] = Math.min(prev[j] + 1, prev[j - 1] + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1));
       diag = tmp;
     }
   }
+
   return 1 - prev[b.length] / Math.max(a.length, b.length, 1);
 };
 
 export const nameScore = (query: string, name: string): number => {
   const q = normalize(uninvert(query));
   const n = normalize(uninvert(name));
+
   if (!(q && n)) {
     return 0;
   }
+
   if (q === n) {
     return 100;
   }
+
   const qTokens = new Set(q.split(" "));
   const nTokens = new Set(n.split(" "));
   const shared = [...qTokens].filter((t) => nTokens.has(t)).length;
   const tokenScore = (2 * shared) / (qTokens.size + nTokens.size);
+
   return Math.round(Math.max(tokenScore * 0.95, levenshteinRatio(q, n)) * 100);
 };
 
@@ -143,6 +155,7 @@ export const getCandidates = (): Candidate[] => {
       type: "Organization" as const,
     })),
   ];
+
   return datasetCandidates;
 };
 
@@ -154,15 +167,21 @@ export const reconcile = (q: ReconQuery, candidates: Candidate[] = getCandidates
   const limit = Math.min(Math.max(Math.trunc(q.limit ?? DEFAULT_LIMIT) || 1, 1), MAX_LIMIT);
 
   const scored = candidates
-    .filter((c) => wantedTypes.length === 0 || wantedTypes.includes(c.type))
-    .map((c) => {
+    .flatMap((c) => {
+      if (wantedTypes.length > 0 && !wantedTypes.includes(c.type)) {
+        return [];
+      }
+
       let score = Math.max(...c.names.map((n) => nameScore(q.query, n)));
+
       if (birthYear && c.birthYear) {
         score += String(c.birthYear) === String(birthYear).slice(0, 4) ? 5 : -15;
       }
-      return { c, score: Math.max(0, Math.min(100, score)) };
+
+      score = Math.max(0, Math.min(100, score));
+
+      return score >= MIN_SCORE ? [{ c, score }] : [];
     })
-    .filter(({ score }) => score >= MIN_SCORE)
     .toSorted((a, b) => b.score - a.score)
     .slice(0, limit);
 
@@ -212,19 +231,27 @@ export const reconcileBatch = (
   if (queriesJson.length > MAX_QUERIES_PAYLOAD) {
     return { error: `queries must be at most ${MAX_QUERIES_PAYLOAD} characters`, ok: false };
   }
+
   const text = parseJsonText(queriesJson);
+
   if (!text.ok) {
     return { error: "queries must be JSON", ok: false };
   }
+
   const parsed = batchSchema.safeParse(text.json);
+
   if (!parsed.success) {
     const [issue] = parsed.error.issues;
     const where = issue.path.length > 0 ? `${issue.path.join(".")}: ` : "";
+
     return { error: `${where}${issue.message}`, ok: false };
   }
+
   const results: Record<string, ReconResult> = {};
+
   for (const [key, query] of Object.entries(parsed.data)) {
     results[key] = reconcile(query, candidates);
   }
+
   return { ok: true, results };
 };

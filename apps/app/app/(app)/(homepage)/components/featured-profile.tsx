@@ -61,4 +61,5 @@ const FeaturedProfile = ({ dailyProfile }: { dailyProfile: Profile | null }) => 
     <ArchiveLink />
   </div>
 );
+
 export default FeaturedProfile;

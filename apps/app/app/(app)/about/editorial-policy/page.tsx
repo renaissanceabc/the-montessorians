@@ -156,4 +156,5 @@ const EditorialPolicy = () => (
     </div>
   </Container>
 );
+
 export default EditorialPolicy;

@@ -28,6 +28,7 @@ export const imageFileToDataUrl = async (publicRelPath: string): Promise<string>
   const filePath = path.join(PUBLIC_DIR, publicRelPath.replace(LEADING_SLASH_REGEX, ""));
   const buffer = await readFile(filePath);
   const contentType = CONTENT_TYPES.get(path.extname(filePath).toLowerCase()) ?? "image/jpeg";
+
   return `data:${contentType};base64,${buffer.toString("base64")}`;
 };
 
@@ -42,11 +43,14 @@ export const OG_CACHE_CONTROL = "public, max-age=31536000, s-maxage=31536000, im
  */
 export const compressOgImage = async (response: Response): Promise<Response> => {
   const rendered = Buffer.from(await response.arrayBuffer());
+
   const png = await sharp(rendered)
     .png({ compressionLevel: 9, effort: 10, palette: true, quality: 90 })
     .toBuffer();
+
   const headers = new Headers(response.headers);
   headers.delete("Content-Length");
+
   return new Response(new Uint8Array(png), { headers, status: response.status });
 };
 
@@ -55,12 +59,15 @@ const titleSize = (title: string): number => {
   if (title.length <= 18) {
     return 104;
   }
+
   if (title.length <= 32) {
     return 84;
   }
+
   if (title.length <= 52) {
     return 68;
   }
+
   return 56;
 };
 
@@ -91,7 +98,9 @@ export const textCardResponse = async ({
     imageFileToDataUrl("og-dynamic.jpg"),
     logoPath ? imageFileToDataUrl(logoPath) : null,
   ]);
+
   const textRight = logoDataUrl ? 480 : 80;
+
   const response = new ImageResponse(
     <div
       style={{
@@ -163,7 +172,9 @@ export const textCardResponse = async ({
     </div>,
     { ...OG_SIZE, fonts: [instrumentSerif] }
   );
+
   response.headers.set("Cache-Control", OG_CACHE_CONTROL);
   response.headers.set("Content-Type", "image/png");
+
   return compressOgImage(response);
 };

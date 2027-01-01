@@ -18,6 +18,7 @@ const WWW_REGEX = /^www\./u;
 const URL_KEYS = new Set(["@id", "url", "sameAs", "image", "logo", "license", "contentUrl"]);
 const httpUrl = z.url({ protocol: /^https?$/u });
 const urlOrUrls = z.union([httpUrl, z.array(httpUrl).min(1)]);
+
 /** A nested node that names something must say what it is. */
 const typedNode = z.looseObject({ "@type": z.string(), name: z.string() });
 const NODE_KEYS = new Set(["affiliation", "alumniOf", "parentOrganization", "author"]);
@@ -31,17 +32,21 @@ const assertWellFormed = (
       // Omitted from the served JSON.
       return value;
     }
+
     if (Array.isArray(value)) {
       assert.ok(value.length > 0, `${node.name}: empty list at ${key}`);
     }
+
     if (URL_KEYS.has(key)) {
       assert.ok(urlOrUrls.safeParse(value).success, `${node.name}: bad URL at ${key}`);
     }
+
     if (NODE_KEYS.has(key)) {
       for (const item of [value].flat()) {
         assert.ok(typedNode.safeParse(item).success, `${node.name}: untyped node at ${key}`);
       }
     }
+
     return value;
   });
 };
@@ -78,6 +83,7 @@ describe("JSON-LD", () => {
     assert.ok(node.jobTitle?.includes("Founder"));
     // Profile photos, not the generated share card.
     assert.ok(!node.image?.includes("/api/og/"));
+
     for (const id of node.sameAs ?? []) {
       assert.ok(!id.includes("/api/og/"));
     }

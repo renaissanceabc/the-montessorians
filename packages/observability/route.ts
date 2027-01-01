@@ -11,15 +11,19 @@ export const withRouteSpan =
   (...args: Args) =>
     trace.getTracer("montessorians.routes").startActiveSpan(route, async (span) => {
       let status = 500;
+
       try {
         const response = await handler(...args);
         ({ status } = response);
+
         return response;
       } finally {
         span.setAttribute("http.response.status_code", status);
+
         if (status >= 500) {
           span.setStatus({ code: SpanStatusCode.ERROR });
         }
+
         span.end();
         log.response(route, status);
       }

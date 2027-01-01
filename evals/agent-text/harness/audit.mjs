@@ -15,6 +15,7 @@ const TEXT_PATTERNS = [
   [/docs\/(?<name>[\w-]+)\.md\b/u, "doc"],
   [/\.github\/pull_request_template\.md/u, "pull_request_template.md"],
 ];
+
 const OUTSIDE = [
   /\/home\/user\/the-montessorians\b/u,
   /\/root\/\.claude\b/u,
@@ -24,6 +25,7 @@ const OUTSIDE = [
 
 const [dir] = process.argv.slice(2);
 const ws = path.join(dir, "ws");
+
 const lines = fs
   .readFileSync(path.join(dir, "transcript.jsonl"), "utf-8")
   .split("\n")
@@ -39,10 +41,12 @@ const note = (label, via) => opened.set(label, [...(opened.get(label) ?? []), vi
 const scan = (text, via) => {
   for (const [regex, label] of TEXT_PATTERNS) {
     const m = regex.exec(text);
+
     if (m) {
       note(m.groups?.name ? `${label}:${m.groups.name}` : label, via);
     }
   }
+
   for (const regex of OUTSIDE) {
     if (regex.test(text) && !text.includes(ws)) {
       leaks.push(`${via}: ${text.slice(0, 200)}`);
@@ -52,40 +56,50 @@ const scan = (text, via) => {
 
 for (const line of lines) {
   let event;
+
   try {
     event = JSON.parse(line);
   } catch {
     continue;
   }
+
   if (event.type === "result") {
     result = event;
   }
+
   if (event.type !== "assistant") {
     continue;
   }
+
   for (const block of event.message?.content ?? []) {
     if (block.type !== "tool_use") {
       continue;
     }
+
     tools[block.name] = (tools[block.name] ?? 0) + 1;
     const input = block.input ?? {};
+
     if (block.name === "Skill") {
       skills.add(input.skill ?? input.name ?? JSON.stringify(input));
       note(`skill:${input.skill ?? "?"}`, "Skill");
       continue;
     }
+
     if (block.name === "Read" || block.name === "Edit" || block.name === "Write") {
       scan(String(input.file_path ?? ""), block.name);
       continue;
     }
+
     if (block.name === "Bash") {
       scan(String(input.command ?? ""), "Bash");
       continue;
     }
+
     if (block.name === "Grep" || block.name === "Glob") {
       scan(`${input.path ?? ""} ${input.pattern ?? ""} ${input.glob ?? ""}`, block.name);
       continue;
     }
+
     scan(JSON.stringify(input), block.name);
   }
 }
@@ -101,7 +115,9 @@ const audit = {
   tools,
   turns: result?.num_turns ?? null,
 };
+
 fs.writeFileSync(path.join(dir, "audit.json"), `${JSON.stringify(audit, null, 2)}\n`);
+
 console.log(
   JSON.stringify({
     cost: audit.costUsd,

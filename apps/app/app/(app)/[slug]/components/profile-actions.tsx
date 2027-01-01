@@ -14,6 +14,7 @@ const AdjacentLink = ({
 }) => {
   const isNext = direction === "next";
   const Arrow = isNext ? ArrowRightIcon : ArrowLeftIcon;
+
   return (
     <Link
       className={cn(
@@ -66,4 +67,5 @@ const ProfileActions = ({
     {next.slug && <AdjacentLink direction="next" profile={next} />}
   </nav>
 );
+
 export default ProfileActions;

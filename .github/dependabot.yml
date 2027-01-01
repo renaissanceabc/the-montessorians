@@ -18,6 +18,25 @@ updates:
       tooling:
         dependency-type: development
         update-types: ["minor", "patch"]
+    # @vercel/otel accepts only the 2.x OpenTelemetry SDK, whose experimental
+    # packages stay below 0.300 and whose API stays below 1.10. A mix of the 2.x
+    # and 3.x lines breaks the server traces and logs. Remove this once
+    # @vercel/otel supports 3.x.
+    ignore:
+      - dependency-name: "@opentelemetry/api"
+        versions: [">=1.10.0"]
+      - dependency-name: "@opentelemetry/api-logs"
+        versions: [">=0.300.0"]
+      - dependency-name: "@opentelemetry/exporter-logs-otlp-http"
+        versions: [">=0.300.0"]
+      - dependency-name: "@opentelemetry/exporter-trace-otlp-http"
+        versions: [">=0.300.0"]
+      - dependency-name: "@opentelemetry/resources"
+        versions: [">=3.0.0"]
+      - dependency-name: "@opentelemetry/sdk-logs"
+        versions: [">=0.300.0"]
+      - dependency-name: "@opentelemetry/sdk-trace-base"
+        versions: [">=3.0.0"]
   - package-ecosystem: github-actions
     directories:
       - /
