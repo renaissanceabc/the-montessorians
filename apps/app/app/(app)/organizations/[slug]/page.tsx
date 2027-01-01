@@ -308,7 +308,6 @@ const OrganizationPage = async ({ params }: { params: Promise<{ slug: string }> 
     <>
       <Container className="flex flex-col gap-6 pt-2 pb-16 max-sm:pb-24 lg:pt-4">
         <Breadcrumbs
-          align="start"
           items={[{ href: "/organizations", label: "Organizations" }, { label: org.name }]}
         />
         <RecordLayout main={main} permanentUrl={permanentUrl} rail={rail} />

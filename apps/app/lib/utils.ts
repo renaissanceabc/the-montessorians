@@ -10,9 +10,6 @@ export { cn } from "cn";
 /** Set in next.config from the Vercel, portless, or localhost URL. */
 export const siteUrl = process.env.SITE_URL ?? "http://localhost:3000";
 
-// For API calls, always use relative URLs to avoid cross-domain issues
-export const baseUrl = "";
-
 const ACRONYMS = ["TV", "AI", "NASA", "NBA", "NHL", "NCAA", "NFL", "MLB", "MIT", "STEM"];
 
 // "Nasa" -> "NASA", matched on the title-cased form toTitleCase produces.

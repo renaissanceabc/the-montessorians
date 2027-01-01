@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 
 import { jsonLdHtml } from "@/lib/json-ld";
-import { cn, siteUrl } from "@/lib/utils";
+import { siteUrl } from "@/lib/utils";
 
 export interface Crumb {
   label: string;
@@ -26,15 +26,7 @@ const lastLinked = (items: Crumb[]): Crumb | null => {
  * last and unlinked. On phones it collapses to "‹ Parent". Also emits a
  * schema.org BreadcrumbList so search engines can show the trail.
  */
-export const Breadcrumbs = ({
-  items,
-  align = "center",
-  className,
-}: {
-  items: Crumb[];
-  align?: "center" | "start";
-  className?: string;
-}) => {
+export const Breadcrumbs = ({ items }: { items: Crumb[] }) => {
   const parent = lastLinked(items);
 
   const jsonLd = {
@@ -50,13 +42,8 @@ export const Breadcrumbs = ({
 
   return (
     <>
-      <nav aria-label="Breadcrumb" className={cn("w-full text-sm", className)}>
-        <ol
-          className={cn(
-            "hidden items-center gap-1.5 sm:flex",
-            align === "center" ? "justify-center" : "justify-start"
-          )}
-        >
+      <nav aria-label="Breadcrumb" className="w-full text-sm">
+        <ol className="hidden items-center justify-start gap-1.5 sm:flex">
           {items.map((item, i) => (
             <Fragment key={`${item.label}-${i}`}>
               {i > 0 && (
@@ -83,10 +70,7 @@ export const Breadcrumbs = ({
         </ol>
         {parent?.href && (
           <Link
-            className={cn(
-              "text-muted-foreground hover:text-foreground flex items-center gap-1 transition-colors sm:hidden",
-              align === "center" ? "justify-center" : "justify-start"
-            )}
+            className="text-muted-foreground hover:text-foreground flex items-center justify-start gap-1 transition-colors sm:hidden"
             href={parent.href}
           >
             <ChevronLeftIcon className="size-4" />
