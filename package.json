@@ -106,7 +106,7 @@
     "turbo": "catalog:",
     "typescript": "catalog:",
     "ultracite": "catalog:",
-    "vercel": "^63.1.2"
+    "vercel": "^69.10.0"
   },
   "overrides": {
     "@next/env": "npm:@varlock/nextjs-integration@2.0.1",
